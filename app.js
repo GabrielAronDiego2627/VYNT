@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=8';
+import { FORMAS } from './formas.js?v=9';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -259,6 +259,15 @@ function body(fill, o = {}) {
 }
 const rk = (o, txt) => `<span class="rank" style="background:${R[o].c}">${R[o].i} ${esc(txt || R[o].n)}</span>`;
 const fotoSrc = (f, k) => `${f}/${k}.jpg`;
+function miniMapa(e) { // para los ejercicios sin foto: la vista del cuerpo donde está su músculo principal
+  const F = FORMAS[ME && ME.mapa_muscular === 'Mujer' ? 'mujer' : 'hombre'];
+  const enFrente = F.front.some(([m]) => m === e.p), parts = enFrente ? F.front : F.back;
+  const pts = L => L.map(p => p.join(',')).join(' ');
+  let g = `<polygon fill="#2A332E" points="${pts(F.sil)}"/>`;
+  ['', 'transform="translate(200,0) scale(-1,1)"'].forEach(t => { g += `<g ${t}>` + parts.map(([m, ps]) => ps.map(pl => `<polygon points="${pts(pl)}" fill="${m === e.p ? 'var(--rojo)' : e.s.includes(m) ? 'var(--rojo2)' : '#3A4540'}"/>`).join('')).join('') + '</g>'; });
+  return `<svg viewBox="40 0 120 300" aria-hidden="true">${g}</svg>`;
+}
+const mini = n => { const e = EX[n]; if (!e) return ''; return `<span class="thumb${e.f ? '' : ' map'}">${e.f ? `<img src="${esc(e.f)}/mini.jpg" alt="" loading="lazy" decoding="async" width="56" height="56">` : miniMapa(e)}</span>`; };
 
 /* estado y navegación */
 const st = { tab: 'inicio', who: null, mus: null, seg: 'vynt', feed: 'act', rankBy: 'vol', prog: null, sheet: null, live: null, rest: null, celeb: null, busy: false, auth: 'in', nombres: {} };
@@ -297,7 +306,7 @@ function vInicio() {
   <div class="legend" style="margin-top:6px"><span><i class="sq" style="background:${shades[0]}"></i>Sin entrenar</span><span><i class="sq" style="background:${shades[1]}"></i>Poco</span><span><i class="sq" style="background:${shades[2]}"></i>Medio</span><span><i class="sq" style="background:${shades[3]}"></i>Mucho</span></div>
   ${olv.length ? `<p class="small" style="margin:10px 0 0"><b style="color:var(--oro)">Olvidados:</b> <span class="mut">${olv.map(esc).join(', ')}</span></p>` : ''}</section>
   <button class="btn pri full" type="button" data-go="entrenar" style="margin-bottom:12px">${st.live ? 'Volver a la sesión' : 'Empezar entrenamiento'}</button>
-  <section class="card"><h2>Últimos récords</h2>${recs.length ? `<div class="list">${recs.map(([n, o]) => { const x = r.ex[n]; return `<button class="item" type="button" data-ex="${esc(n)}"><span class="grow"><h3>${esc(n)}</h3><span class="small mut">${esc(fdate(o.t))} · 1RM estimado ${kg(o.v)}</span></span>${rk(x.o)}</button>`; }).join('')}</div>` : '<div class="empty">Aún no hay récords recientes.</div>'}</section>
+  <section class="card"><h2>Últimos récords</h2>${recs.length ? `<div class="list">${recs.map(([n, o]) => { const x = r.ex[n]; return `<button class="item" type="button" data-ex="${esc(n)}">${mini(n)}<span class="grow"><h3>${esc(n)}</h3><span class="small mut">${esc(fdate(o.t))} · 1RM estimado ${kg(o.v)}</span></span>${rk(x.o)}</button>`; }).join('')}</div>` : '<div class="empty">Aún no hay récords recientes.</div>'}</section>
   <section class="card"><div class="row between"><h2>Logros</h2><span class="eyebrow">${OBT.size}/${LOGROS.length}</span></div><div class="grid3">${LOGROS.map(l => `<button type="button" class="logro${OBT.has(l.n) ? '' : ' off'}" data-logro="${esc(l.n)}" aria-label="${esc(l.n)}: ${OBT.has(l.n) ? 'conseguido' : 'pendiente'}. Ver cómo se consigue"><span class="ic" aria-hidden="true">${l.i}</span><b>${esc(l.n)}</b></button>`).join('')}</div></section>`;
 }
 
@@ -316,7 +325,7 @@ function vRangos() {
   <section class="card">${sel ? `<div class="row between" style="margin-bottom:6px"><div><div class="eyebrow">${esc(M2G[sel])}</div><h2 style="margin:0">${esc(sel)}</h2></div>${rk(r.mus[sel])}</div><button class="btn sm ghost" type="button" data-mus="" style="margin-bottom:8px">Ver todos los ejercicios</button>` : `<h2>${u.id === YO ? 'Tus ejercicios' : 'Sus ejercicios'}</h2><p class="small mut" style="margin:-4px 0 8px">Toca un músculo del mapa para filtrar.</p>`}
   ${list.length ? `<div class="list">${list.map(([n, o]) => {
     const t = umbrales(EX[n], u.g); const pct = o.o >= top ? 100 : Math.round((o.aj - t[o.o]) / ((t[o.o + 1] - t[o.o]) || 1) * 100);
-    return `<button class="item" type="button" data-ex="${esc(n)}" style="flex-wrap:wrap"><span class="grow"><h3>${esc(n)}</h3><span class="small mut">1RM estimado ${kg(o.v)}</span></span>${rk(o.o)}
+    return `<button class="item" type="button" data-ex="${esc(n)}" style="flex-wrap:wrap">${mini(n)}<span class="grow"><h3>${esc(n)}</h3><span class="small mut">1RM estimado ${kg(o.v)}</span></span>${rk(o.o)}
    <span style="flex-basis:100%"><span class="bar"><i style="width:${Math.max(4, pct)}%;background:${R[Math.min(top, o.o + 1)].c}"></i></span><span class="small mut">${o.o >= top ? 'Rango máximo alcanzado' : `${u.id === YO ? 'Te faltan' : 'Le faltan'} <b style="color:var(--ink)">${kg(o.next)}</b> para ${esc(R[o.o + 1].n)}`}</span></span></button>`;
   }).join('')}</div>` : `<div class="empty">${sel ? 'Sin marcas en este músculo todavía.' : 'Todavía no hay marcas. Termina una sesión para empezar a subir de rango.'}</div>`}</section>`;
 }
@@ -376,7 +385,7 @@ function vBuscar() {
   <div class="chips" role="group" aria-label="Grupo">${['', ...Object.keys(GR)].map(g => `<button class="chip" type="button" data-bg="${esc(g)}" aria-pressed="${bq.g === g}">${g ? esc(g) : 'Todos'}</button>`).join('')}</div>
   <div class="row" style="margin-bottom:12px"><select class="sel" id="feq" aria-label="Equipamiento" style="flex:1"><option value="">Todo el equipamiento</option>${eqs.map(x => `<option ${bq.eq === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
   <select class="sel" id="ft" aria-label="Tipo"><option value="">Cualquier tipo</option><option ${bq.t === 'Compuesto' ? 'selected' : ''}>Compuesto</option><option ${bq.t === 'Aislamiento' ? 'selected' : ''}>Aislamiento</option></select></div>
-  <p class="eyebrow">${res.length} ejercicios</p><div class="list">${res.map(e => `<button class="item" type="button" data-${bq.pick ? 'add' : 'ex'}="${esc(e.n)}"><span class="grow"><h3>${esc(e.n)}</h3><span class="small mut">${esc(e.p)} · ${esc(e.eq)}</span></span><span class="mut" aria-hidden="true">${bq.pick ? '+' : '›'}</span></button>`).join('')}</div>`;
+  <p class="eyebrow">${res.length} ejercicios</p><div class="list">${res.map(e => `<button class="item" type="button" data-${bq.pick ? 'add' : 'ex'}="${esc(e.n)}">${mini(e.n)}<span class="grow"><h3>${esc(e.n)}</h3><span class="small mut">${esc(e.p)} · ${esc(e.eq)}</span></span><span class="mut" aria-hidden="true">${bq.pick ? '+' : '›'}</span></button>`).join('')}</div>`;
 }
 
 /* CREAR / EDITAR PLANTILLA */

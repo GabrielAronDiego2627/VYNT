@@ -61,6 +61,10 @@ h3{font:600 16px/1.2 Barlow,sans-serif;margin:0}
 .bar i{position:absolute;inset:0 auto 0 0;background:var(--lima)}
 .list>*{border-bottom:1px solid var(--ln)}
 .list>*:last-child{border-bottom:0}
+.thumb{flex:none;width:56px;height:56px;background:#E9ECEA;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 9px,100% 100%,9px 100%,0 calc(100% - 9px));overflow:hidden;display:block}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb.map{background:var(--s3);display:flex;align-items:center;justify-content:center}
+.thumb.map svg{height:52px;width:auto}
 .item{display:flex;gap:10px;align-items:center;padding:11px 0;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left}
 .item .grow{flex:1}
 .body-map{display:block;width:100%;height:auto}
@@ -161,5 +165,5 @@ select.sel{min-height:40px;background:var(--s2);border:1px solid var(--ln2);padd
   <div class="scr" id="scr" hidden></div>
   <nav class="tabs" id="tabs" aria-label="Secciones" hidden></nav>
 </div>
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body></html>
