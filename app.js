@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=18';
+import { FORMAS } from './formas.js?v=19';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -38,6 +38,7 @@ const COLORES = ['#5AA9E6', '#FF8A3D', '#9B7BFF', '#6FBF8A', '#F2C230', '#FF9E9E
 let catalogoListo = false;
 
 async function cargarCatalogo() {
+  EX = {}; EXID = {};
   const [grupos, musculos, rangos, ejs, trab, exige, logros, plants, incl, objs, progs] = await Promise.all([
     all(() => sb.from('grupo_muscular').select('id_grupo,nombre').order('id_grupo')),
     all(() => sb.from('musculo').select('id_musculo,nombre,id_grupo').order('id_musculo')),
@@ -59,7 +60,7 @@ async function cargarCatalogo() {
   R = rangos.map(r => ({ id: r.id_rango, o: r.orden - 1, n: r.nombre, c: r.color, i: r.representacion }));
   const rix = {}; R.forEach((r, i) => rix[r.id] = i);
   ejs.forEach(e => {
-    const x = { id: e.id_ejercicio, n: e.nombre, eq: e.equipamiento || '—', t: e.tipo || 'Compuesto', d: e.descripcion || '', f: e.foto, pl: e.plano_movimiento || '', ar: e.articulaciones || '', mas: [], menos: [], p: null, s: [], uh: R.map(() => 0), um: R.map(() => 0) };
+    const x = { id: e.id_ejercicio, cr: e.id_creador || null, n: e.nombre, eq: e.equipamiento || '—', t: e.tipo || 'Compuesto', d: e.descripcion || '', f: e.foto, pl: e.plano_movimiento || '', ar: e.articulaciones || '', mas: [], menos: [], p: null, s: [], uh: R.map(() => 0), um: R.map(() => 0) };
     EX[x.n] = x; EXID[x.id] = x;
   });
   trab.forEach(t => { const x = EXID[t.id_ejercicio]; if (!x) return; t.principal ? x.p = mn[t.id_musculo] : x.s.push(mn[t.id_musculo]); });
@@ -118,6 +119,7 @@ async function cargarUsuario() {
       all(() => sb.from('le_gusta').select('id_usuario,id_sesion').in('id_sesion', c))]);
     series.push(...a); likes.push(...b);
   }));
+  if (series.some(x => !EXID[x.id_ejercicio])) await cargarCatalogo(); // ejercicios propios de un amigo nuevo
   const bySes = {}; series.sort((a, b) => a.id_serie - b.id_serie).forEach(x => (bySes[x.id_sesion] ||= []).push(x));
   const lk = {}; likes.forEach(l => (lk[l.id_sesion] ||= new Set()).add(l.id_usuario));
   S = ses.map(s => ({
@@ -184,7 +186,7 @@ function ranks(uid, before) {
     ex[n] = { v: o.v, aj: o.aj, o: ord, next: ord < R.length - 1 ? Math.max(0, (t[ord + 1] - o.aj) / factorHoy()) : 0 };
   });
   MUS.forEach(m => mus[m] = 0);
-  Object.entries(ex).forEach(([n, o]) => { const p = EX[n].p; mus[p] = Math.max(mus[p], o.o); });
+  Object.entries(ex).forEach(([n, o]) => { if (EX[n].cr) return; const p = EX[n].p; mus[p] = Math.max(mus[p], o.o); }); // los ejercicios propios no suben el rango del músculo
   Object.entries(GR).forEach(([g, ms]) => { grp[g] = Math.floor(ms.reduce((a, m) => a + mus[m], 0) / ms.length); });
   const gv = Object.values(grp);
   const glob = Math.floor(gv.reduce((a, b) => a + b, 0) / (gv.length || 1));
@@ -224,7 +226,7 @@ const PARES = [
   { n: 'Abdomen / lumbar', a: 'Abdomen', b: 'Zona lumbar', ma: ['Abdominales', 'Oblicuos'], mb: ['Zona lumbar'], consejo: 'Añade hiperextensiones, buenos días o superman.' }];
 function nivelMusculos(uid, before) { // fuerza relativa: mejor marca ajustada / mínimo del rango máximo de su ejercicio
   const u = UID[uid], mk = marks(uid, before), niv = {};
-  Object.entries(mk).forEach(([n, o]) => { const e = EX[n]; if (!e || o.aj == null) return; const t = umbrales(e, u.g); const top = t[t.length - 1]; if (!(top > 0)) return; niv[e.p] = Math.max(niv[e.p] || 0, o.aj / top); });
+  Object.entries(mk).forEach(([n, o]) => { const e = EX[n]; if (!e || e.cr || o.aj == null) return; const t = umbrales(e, u.g); const top = t[t.length - 1]; if (!(top > 0)) return; niv[e.p] = Math.max(niv[e.p] || 0, o.aj / top); });
   return niv;
 }
 function seriesPeriodo(uid, dias, hasta = Date.now()) {
@@ -440,6 +442,14 @@ function vPanel() {
    <button class="btn pri full" type="button" data-confirmaborrar style="background:var(--rojo);border-color:var(--rojo);margin-bottom:8px">Borrar mi cuenta para siempre</button>
    <button class="btn full" type="button" data-cerrarpanel>Cancelar</button></div>`;
   }
+  if (p.tipo === 'borrarej') {
+    const e = EXID[p.id];
+    return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
+   <div class="eyebrow" style="color:var(--rojo)">No se puede deshacer</div><h2 id="pt" style="margin:2px 0 10px">Borrar ${esc(e ? e.n : 'el ejercicio')}</h2>
+   <p class="small" style="line-height:1.5;margin:0 0 14px">Se quitará también de tus plantillas. Solo se pueden borrar los ejercicios que no has usado en ninguna sesión.</p>
+   <button class="btn pri full" type="button" data-confirmaborrarej style="background:var(--rojo);border-color:var(--rojo);margin-bottom:8px">Borrar ejercicio</button>
+   <button class="btn full" type="button" data-cerrarpanel>Cancelar</button></div>`;
+  }
   if (p.tipo === 'consentimiento') {
     return `<div class="velo"></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja">
    <div class="eyebrow">Antes de seguir</div><h2 id="pt" style="margin:2px 0 10px">Tu privacidad</h2>
@@ -541,8 +551,9 @@ function vFicha(n) {
   const txt = e.d, ix = txt.indexOf('Error típico:'); const pasos = (ix > 0 ? txt.slice(0, ix) : txt).split(/\s?\d\.\s/).filter(x => x.trim());
   const t = umbralesMios(e); const top = R.length - 1;
   return `<button class="back" type="button" data-close>← Volver</button>
-  <h1 style="margin:6px 0 8px">${esc(n)}</h1><div style="margin-bottom:10px"><span class="tag">${esc(e.eq)}</span><span class="tag">${esc(e.t)}</span><span class="tag">${esc(M2G[e.p])}</span></div>
-  ${e.f ? `<div class="foto"><img src="${esc(fotoSrc(e.f, 0))}" alt="${esc(n)}, posición inicial"><img src="${esc(fotoSrc(e.f, 1))}" alt="${esc(n)}, posición final" style="opacity:0"><span class="paso">Inicio</span></div>` : `<div class="nofoto">Sin foto para este ejercicio</div>`}
+  <h1 style="margin:6px 0 8px">${esc(n)}</h1><div style="margin-bottom:10px">${e.cr ? `<span class="tag objtag">${e.cr === YO ? 'Creado por ti' : 'Creado por ' + esc(UID[e.cr]?.n || 'un amigo')}</span>` : ''}<span class="tag">${esc(e.eq)}</span><span class="tag">${esc(e.t)}</span><span class="tag">${esc(M2G[e.p])}</span></div>
+  ${e.cr === YO ? `<div class="grid2" style="margin-bottom:12px"><button class="btn" type="button" data-editej="${esc(n)}">Editar</button><button class="btn" type="button" data-borrarej="${e.id}" style="color:var(--rojo)">Borrar</button></div>` : ''}
+  ${e.cr ? '' : e.f ? `<div class="foto"><img src="${esc(fotoSrc(e.f, 0))}" alt="${esc(n)}, posición inicial"><img src="${esc(fotoSrc(e.f, 1))}" alt="${esc(n)}, posición final" style="opacity:0"><span class="paso">Inicio</span></div>` : `<div class="nofoto">Sin foto para este ejercicio</div>`}
   <section class="card">${body(m => m === e.p ? 'var(--rojo)' : e.s.includes(m) ? 'var(--rojo2)' : '#26302B', { label: 'Músculos que trabaja' })}
   <div class="legend" style="margin-top:6px"><span><i class="sq" style="background:var(--rojo)"></i>${esc(e.p)}</span>${e.s.map(m => `<span><i class="sq" style="background:var(--rojo2)"></i>${esc(m)}</span>`).join('')}</div></section>
   <section class="card"><div class="row between"><h2 style="margin:0">Ficha técnica</h2><button class="ayuda" type="button" data-porque="planos">¿Qué es esto?</button></div>
@@ -551,7 +562,7 @@ function vFicha(n) {
   <div class="ftec"><span class="eyebrow">Tipo</span><b>${esc(e.t)}${e.t === 'Compuesto' ? ' (varias articulaciones)' : ' (una articulación)'}</b></div>
   ${e.menos.length ? `<div class="ftec"><span class="eyebrow">⬇ Más fácil (regresión)</span><div class="list">${e.menos.map(n => `<button class="item" type="button" data-ex="${esc(n)}">${mini(n)}<span class="grow"><h3>${esc(n)}</h3></span><span class="mut" aria-hidden="true">›</span></button>`).join('')}</div></div>` : ''}
   ${e.mas.length ? `<div class="ftec"><span class="eyebrow">⬆ Más difícil (progresión)</span><div class="list">${e.mas.map(n => `<button class="item" type="button" data-ex="${esc(n)}">${mini(n)}<span class="grow"><h3>${esc(n)}</h3></span><span class="mut" aria-hidden="true">›</span></button>`).join('')}</div></div>` : ''}</section>
-  <section class="card"><div class="row between"><h2 style="margin:0">Tu marca</h2>${r ? rk(r.o) : ''}</div>
+  <section class="card"><div class="row between"><h2 style="margin:0">Tu marca</h2>${r ? rk(r.o) : ''}</div>${e.cr ? '<p class="small mut" style="margin:6px 0 0">Es un ejercicio propio: tiene su rango, pero no sube el rango de tus músculos ni cuenta en el ranking con tus amigos.</p>' : ''}
   ${r ? `<p style="margin:6px 0"><b style="font:700 28px 'Barlow Condensed',sans-serif">${kg(r.v)}</b> <span class="mut small">1RM estimado</span></p><p class="small mut" style="margin:0 0 10px">${r.o >= top ? 'Rango máximo' : `Te faltan <b style="color:var(--ink)">${kg(r.next)}</b> para ${esc(R[r.o + 1].n)}`}</p>${chart(hist)}` : '<p class="small mut">Aún no has hecho este ejercicio.</p>'}
   <p class="small mut" style="margin:10px 0 4px">${corporal(e) ? 'Lastre mínimo' : 'Mínimos'} de cada rango ajustados a ti${ME.peso_corporal_kg ? ` (${kg(+ME.peso_corporal_kg)}` : ' (sin peso en tu perfil'}${ME.fecha_nacimiento ? `, ${edadEn(ME.fecha_nacimiento, Date.now())} años)` : ')'}:</p>
   <div class="row" style="flex-wrap:wrap;gap:4px">${t.slice(1).map((v, i) => `<span class="tag" style="border-left:3px solid ${R[i + 1].c}">${esc(R[i + 1].n)} ${kg(v)}</span>`).join('')}</div></section>
@@ -572,16 +583,17 @@ function chart(h) {
 /* BUSCADOR DE EJERCICIOS */
 const bq = { q: '', g: '', eq: '', t: '', pick: null };
 function vBuscar() {
-  const lista = Object.values(EX);
+  const lista = Object.values(EX).filter(e => !e.cr || e.cr === YO), np = propios().length;
   const eqs = [...new Set(lista.map(e => e.eq))].sort();
   const q = bq.q.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const res = lista.filter(e => (!q || e.n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)) && (!bq.g || M2G[e.p] === bq.g) && (!bq.eq || e.eq === bq.eq) && (!bq.t || e.t === bq.t));
+  const res = lista.filter(e => (!bq.mios || e.cr === YO) && (!q || e.n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)) && (!bq.g || M2G[e.p] === bq.g) && (!bq.eq || e.eq === bq.eq) && (!bq.t || e.t === bq.t));
   return `<button class="back" type="button" data-close>← Volver</button><h1 style="margin:6px 0 12px">${bq.pick ? 'Añadir ejercicio' : 'Ejercicios'}</h1>
   <input class="txt" id="q" type="search" placeholder="Busca: press, remo, curl…" value="${esc(bq.q)}" aria-label="Buscar ejercicio" style="margin-bottom:10px">
-  <div class="chips" role="group" aria-label="Grupo">${['', ...Object.keys(GR)].map(g => `<button class="chip" type="button" data-bg="${esc(g)}" aria-pressed="${bq.g === g}">${g ? esc(g) : 'Todos'}</button>`).join('')}</div>
+  <button class="btn full" type="button" data-crearej style="margin-bottom:10px">+ Crear ejercicio <span class="mut small">(${np}/${MAX_PROPIOS})</span></button>
+  <div class="chips" role="group" aria-label="Grupo"><button class="chip" type="button" data-bmios aria-pressed="${!!bq.mios}">Míos</button>${['', ...Object.keys(GR)].map(g => `<button class="chip" type="button" data-bg="${esc(g)}" aria-pressed="${bq.g === g}">${g ? esc(g) : 'Todos'}</button>`).join('')}</div>
   <div class="row" style="margin-bottom:12px"><select class="sel" id="feq" aria-label="Equipamiento" style="flex:1"><option value="">Todo el equipamiento</option>${eqs.map(x => `<option ${bq.eq === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
   <select class="sel" id="ft" aria-label="Tipo"><option value="">Cualquier tipo</option><option ${bq.t === 'Compuesto' ? 'selected' : ''}>Compuesto</option><option ${bq.t === 'Aislamiento' ? 'selected' : ''}>Aislamiento</option></select></div>
-  <p class="eyebrow">${res.length} ejercicios</p><div class="list">${res.map(e => `<button class="item" type="button" data-${bq.pick ? 'add' : 'ex'}="${esc(e.n)}">${mini(e.n)}<span class="grow"><h3>${esc(e.n)}</h3><span class="small mut">${esc(e.p)} · ${esc(e.eq)}</span></span><span class="mut" aria-hidden="true">${bq.pick ? '+' : '›'}</span></button>`).join('')}</div>`;
+  <p class="eyebrow">${res.length} ejercicios</p><div class="list">${res.map(e => `<button class="item" type="button" data-${bq.pick ? 'add' : 'ex'}="${esc(e.n)}">${mini(e.n)}<span class="grow"><h3>${esc(e.n)}${e.cr ? ' <span class="tag objtag" style="margin-left:4px">Tuyo</span>' : ''}</h3><span class="small mut">${esc(e.p)} · ${esc(e.eq)}</span></span><span class="mut" aria-hidden="true">${bq.pick ? '+' : '›'}</span></button>`).join('')}${!res.length && bq.mios ? '<div class="empty">Aún no has creado ningún ejercicio.</div>' : ''}</div>`;
 }
 
 /* CREAR / EDITAR PLANTILLA */
@@ -893,6 +905,7 @@ async function exportarDatos(btn) {
   try {
     const perfil = (ok(await sb.rpc('mi_perfil')) || [])[0];
     const sesiones = await all(() => sb.from('sesion').select(SES_COLS).eq('id_usuario', YO).order('id_sesion'));
+    const ejercicios_propios = await all(() => sb.from('ejercicio').select('*').eq('id_creador', YO));
     const pesos = {}; (ok(await sb.rpc('mis_pesos')) || []).forEach(p => pesos[p.id_sesion] = p.peso_corporal_kg);
     sesiones.forEach(s => s.peso_corporal_kg = pesos[s.id_sesion] ?? null);
     const ids = sesiones.map(s => s.id_sesion), series = [];
@@ -905,6 +918,7 @@ async function exportarDatos(btn) {
       all(() => sb.from('alcanza').select('*').eq('id_usuario', YO))]);
     const { data: { user } } = await sb.auth.getUser();
     const datos = { exportado: new Date().toISOString(), app: 'VYNT', cuenta: { correo: user?.email, creada: user?.created_at }, perfil,
+      ejercicios_propios: ejercicios_propios.map(e => ({ ...e, musculo_principal: EXID[e.id_ejercicio]?.p, musculos_secundarios: EXID[e.id_ejercicio]?.s })),
       plantillas: plantillas.map(p => ({ ...p, ejercicios: incl.filter(i => i.id_plantilla === p.id_plantilla).map(i => ({ ...i, ejercicio: EXID[i.id_ejercicio]?.n })) })),
       sesiones: sesiones.map(s => ({ ...s, series: series.filter(x => x.id_sesion === s.id_sesion).map(x => ({ ...x, ejercicio: EXID[x.id_ejercicio]?.n })) })),
       amistades, me_gusta_dados: megusta, logros: logros.map(l => ({ ...l, logro: LOGROS.find(x => x.id === l.id_logro)?.n })),
@@ -1161,6 +1175,89 @@ function vInformeCard() {
    ${ms.length ? `<div class="row" style="gap:8px"><select class="sel grow" id="mesinf" aria-label="Mes del informe" style="min-height:44px">${ms.map(k => `<option value="${k}">${esc(mesNombre(k)[0].toUpperCase() + mesNombre(k).slice(1))}</option>`).join('')}</select><button class="btn pri" type="button" data-informe>Descargar PDF</button></div>` : '<p class="small mut" style="margin:0">Podrás crearlo cuando termines tu primera sesión.</p>'}</section>`;
 }
 
+/* EJERCICIOS PROPIOS (CREA): cada usuario puede crear hasta 20 */
+const MAX_PROPIOS = 20;
+const PLANOS = ['Sagital', 'Frontal', 'Transversal', 'Sagital y frontal', 'Sagital y transversal', 'Transversal y frontal', 'Sagital, frontal y transversal', '— (isométrico)'];
+const EQUIPOS = ['Barra', 'Barra Z', 'Mancuernas', 'Kettlebell', 'Disco', 'Máquina', 'Multipower', 'Polea', 'Peso corporal', 'Accesorio'];
+const propios = () => Object.values(EX).filter(e => e.cr === YO);
+let ejd = null; // borrador del formulario
+function abrirFormEj(n) {
+  if (st.live) { toast('Termina la sesión en curso para crear o editar ejercicios.'); return false; }
+  const e = n ? EX[n] : null;
+  if (!e && propios().length >= MAX_PROPIOS) { toast(`Has llegado al máximo de ${MAX_PROPIOS} ejercicios propios.`); return false; }
+  ejd = e ? { id: e.id, viejo: e.n, n: e.n, eq: e.eq === '—' ? '' : e.eq, t: e.t, pl: e.pl === 'Sin indicar' ? '' : e.pl, ar: e.ar === 'Sin indicar' ? '' : e.ar, d: e.d === 'Ejercicio personalizado.' ? '' : e.d, p: e.p, s: [...e.s], base: '', volver: st.sheet, exn: st.exn }
+    : { id: null, n: bq.q.trim().slice(0, 60), eq: '', t: 'Compuesto', pl: '', ar: '', d: '', p: null, s: [], base: '', volver: st.sheet, exn: st.exn };
+  st.sheet = 'ejform'; return true;
+}
+function leerFormEj() { // guarda en el borrador lo escrito antes de volver a pintar
+  const f = $('fej'); if (!f || !ejd) return;
+  ejd.n = f.ejn.value; ejd.eq = f.ejeq.value; ejd.pl = f.ejpl.value; ejd.ar = f.ejar.value; ejd.d = f.ejd.value; ejd.base = f.ejbase ? f.ejbase.value : ejd.base;
+}
+function basesPara(p) { // ejercicios del catálogo con el mismo músculo principal (o del mismo grupo si no hay)
+  const cat = Object.values(EX).filter(e => !e.cr);
+  let l = cat.filter(e => e.p === p); if (!l.length) l = cat.filter(e => M2G[e.p] === M2G[p]);
+  return l.sort((a, b) => a.n.localeCompare(b.n, 'es'));
+}
+function vEjForm() {
+  const x = ejd, edit = x.id != null, bases = x.p ? basesPara(x.p) : [];
+  if (x.base && !bases.some(b => String(b.id) === String(x.base))) x.base = '';
+  const b = x.base ? EXID[+x.base] : null, t = b ? umbralesMios(b) : null;
+  return `<button class="back" type="button" data-cancelej>← Cancelar</button><h1 style="margin:6px 0 4px">${edit ? 'Editar ejercicio' : 'Crear ejercicio'}</h1>
+  <p class="small mut" style="margin:0 0 14px">${edit ? 'Los cambios se aplican también a tus sesiones anteriores.' : `Te quedan ${MAX_PROPIOS - propios().length} de ${MAX_PROPIOS} ejercicios propios. Solo tú puedes usarlo; tus amigos lo verán en tus sesiones.`}</p>
+  <form id="fej" novalidate>
+   <label class="fld"><span class="eyebrow">Nombre</span><input class="txt" name="ejn" maxlength="60" required value="${esc(x.n)}" placeholder="Press inclinado en máquina convergente"></label>
+   <div class="grid2"><label class="fld"><span class="eyebrow">Equipamiento</span><select class="sel" name="ejeq" style="width:100%;min-height:44px"><option value="">Sin indicar</option>${EQUIPOS.map(q => `<option ${x.eq === q ? 'selected' : ''}>${esc(q)}</option>`).join('')}</select></label>
+   <div class="fld"><span class="eyebrow">Tipo</span><div class="seg" role="group" aria-label="Tipo" style="margin:0">${['Compuesto', 'Aislamiento'].map(v => `<button type="button" data-ejtipo="${v}" aria-pressed="${x.t === v}">${v}</button>`).join('')}</div></div></div>
+   <div style="margin-bottom:12px"><span class="eyebrow" style="display:block;margin-bottom:4px">Músculos</span><span class="small mut" style="display:block;margin:2px 0 6px">${x.p ? 'Toca otros músculos para marcarlos como secundarios. Toca el principal para quitarlo.' : 'Toca el músculo <b style="color:var(--ink)">principal</b> en el mapa.'}</span>
+    <section class="card" style="margin:0">${body(m => m === x.p ? 'var(--rojo)' : x.s.includes(m) ? 'var(--rojo2)' : '#26302B', { tap: true, label: 'Elige los músculos' })}
+    <div class="legend" style="margin-top:6px">${x.p ? `<span><i class="sq" style="background:var(--rojo)"></i>${esc(x.p)} (principal)</span>` : '<span class="mut">Sin músculo principal</span>'}${x.s.map(m => `<span><i class="sq" style="background:var(--rojo2)"></i>${esc(m)}</span>`).join('')}</div></section></div>
+   ${x.p ? `<label class="fld"><span class="eyebrow">Se parece a…</span><span class="small mut" style="display:block;margin:2px 0 6px">Tu ejercicio copiará los pesos mínimos de cada rango de este ejercicio del catálogo. Elige uno con una dificultad parecida.</span>
+    <select class="sel" name="ejbase" style="width:100%;min-height:44px">${edit ? '<option value="">Mantener los niveles actuales</option>' : '<option value="">Elige un ejercicio…</option>'}${bases.map(e => `<option value="${e.id}" ${String(x.base) === String(e.id) ? 'selected' : ''}>${esc(e.n)}</option>`).join('')}</select></label>
+    ${t ? `<div class="row" style="flex-wrap:wrap;gap:4px;margin:-4px 0 12px">${t.slice(1).map((v, i) => `<span class="tag" style="border-left:3px solid ${R[i + 1].c}">${esc(R[i + 1].n)} ${kg(v)}</span>`).join('')}</div>` : ''}` : ''}
+   <details class="fld" ${x.pl || x.ar || x.d ? 'open' : ''}><summary class="eyebrow" style="cursor:pointer;padding:6px 0">Ficha técnica (opcional)</summary>
+    <label class="fld"><span class="eyebrow">Plano de movimiento</span><select class="sel" name="ejpl" style="width:100%;min-height:44px"><option value="">Sin indicar</option>${PLANOS.map(q => `<option ${x.pl === q ? 'selected' : ''}>${esc(q)}</option>`).join('')}</select></label>
+    <label class="fld"><span class="eyebrow">Articulaciones y acción</span><input class="txt" name="ejar" maxlength="200" value="${esc(x.ar)}" placeholder="Hombro: flexión · Codo: extensión"></label>
+    <label class="fld"><span class="eyebrow">Cómo se hace</span><textarea class="txt" name="ejd" maxlength="500" rows="3" placeholder="1. Siéntate con la espalda apoyada. 2. Empuja hasta estirar los brazos." style="resize:vertical">${esc(x.d)}</textarea></label></details>
+   <p class="msg" id="ejmsg"></p>
+   <button class="btn pri full" type="button" data-guardarej ${st.busy ? 'disabled' : ''}>${st.busy ? 'Guardando…' : edit ? 'Guardar cambios' : 'Crear ejercicio'}</button>
+   ${edit ? `<button class="btn ghost full" type="button" data-borrarej style="margin-top:10px;color:var(--rojo)">Borrar ejercicio</button>` : ''}
+  </form>`;
+}
+const ERR_EJ = { VYNT_EXISTE: 'Ya existe un ejercicio con ese nombre. Prueba con otro.', VYNT_LIMITE: `Has llegado al máximo de ${MAX_PROPIOS} ejercicios propios.`, VYNT_NOMBRE: 'El nombre debe tener entre 3 y 60 caracteres.', VYNT_USADO: 'No se puede borrar: ya lo has usado en alguna sesión. Puedes editarlo.', VYNT_BASE: 'Elige a qué ejercicio se parece.', VYNT_PROPIO: 'Solo puedes cambiar tus propios ejercicios.' };
+const errEj = e => { const m = String(e && (e.message || e)); const k = Object.keys(ERR_EJ).find(k => m.includes(k)); return k ? ERR_EJ[k] : (esRed(e) ? 'Sin conexión. Inténtalo cuando vuelvas a tener red.' : 'No se pudo guardar. Inténtalo otra vez.'); };
+async function recargarTodo() { await cargarCatalogo(); await cargarUsuario(); }
+async function guardarEj() {
+  leerFormEj(); const x = ejd, msg = $('ejmsg'), fallo = t => { msg.className = 'msg e'; msg.textContent = t; };
+  const n = x.n.trim().replace(/\s+/g, ' ');
+  if (n.length < 3) return fallo(ERR_EJ.VYNT_NOMBRE);
+  const choca = Object.values(EX).find(e => e.n.toLowerCase() === n.toLowerCase() && e.id !== x.id);
+  if (choca) return fallo(ERR_EJ.VYNT_EXISTE);
+  if (!x.p) return fallo('Toca en el mapa el músculo principal.');
+  if (x.id == null && !x.base) return fallo(ERR_EJ.VYNT_BASE);
+  if (sinRed()) return;
+  if (x.id != null && pendientes().some(P => P.items.some(it => it.n === x.viejo))) return fallo('Tienes una sesión con este ejercicio pendiente de subir. Espera a que se suba.');
+  const MID = {}; (await mapaMusculos()).forEach(m => MID[m.nombre] = m.id_musculo);
+  const args = { p_nombre: n, p_equipamiento: x.eq, p_tipo: x.t, p_plano: x.pl, p_articulaciones: x.ar.trim(), p_descripcion: x.d.trim(), p_principal: MID[x.p], p_secundarios: x.s.map(m => MID[m]).filter(Boolean), p_base: x.base ? +x.base : null };
+  st.busy = true; render();
+  try {
+    if (x.id == null) ok(await sb.rpc('crear_ejercicio', args)); else ok(await sb.rpc('editar_ejercicio', { p_id: x.id, ...args }));
+    await recargarTodo();
+    st.busy = false; const volver = x.volver;
+    if (x.id == null && volver === 'buscar' && bq.pick && EX[n]) { ejd = null; st.sheet = 'buscar'; render(); document.querySelector(`[data-add="${CSS.escape(n)}"]`)?.click(); toast('Ejercicio creado'); return; }
+    ejd = null; st.sheet = 'ficha'; st.exn = n; st.prevSheet = volver === 'ficha' ? 'buscar' : volver; render(); $('scr').scrollTop = 0;
+    toast(x.id == null ? 'Ejercicio creado' : 'Cambios guardados');
+  } catch (e) { console.error(e); st.busy = false; render(); fallo(errEj(e)); }
+}
+let MUSC_IDS = null;
+async function mapaMusculos() { if (!MUSC_IDS) MUSC_IDS = await all(() => sb.from('musculo').select('id_musculo,nombre')); return MUSC_IDS; }
+async function borrarEj(id) {
+  if (sinRed()) return;
+  const e = EXID[id]; if (!e) return;
+  if (S.some(s => s.u === YO && s.series.some(x => x.ex === e.n))) { toast(ERR_EJ.VYNT_USADO); return; }
+  try { ok(await sb.rpc('borrar_ejercicio', { p_id: id })); st.panel = null; ejd = null; st.sheet = 'buscar'; bq.pick = null; await recargarTodo(); render(); toast('Ejercicio borrado'); }
+  catch (e) { console.error(e); st.panel = null; render(); toast(errEj(e)); }
+}
+
 /* ACCESO (registro / inicio de sesión) */
 function vAuth() {
   const m = st.auth;
@@ -1260,7 +1357,7 @@ function render() {
   nav();
   if (st.onb) { $('tabs').hidden = true; $('scr').innerHTML = vOnb(); document.querySelectorAll('.rest,.celeb,.livebar').forEach(x => x.remove()); document.querySelectorAll('.velo,.hoja').forEach(x => x.remove()); if (st.panel) { $('app').insertAdjacentHTML('beforeend', vPanel()); const h = $('hoja'); if (h) swipeCerrar(h); } return; }
   let h;
-  if (st.sheet) h = { ficha: () => vFicha(st.exn), buscar: vBuscar, crear: vCrear, perfil: vPerfil, objetivos: vObjetivos }[st.sheet]();
+  if (st.sheet) h = { ficha: () => vFicha(st.exn), buscar: vBuscar, crear: vCrear, ejform: vEjForm, perfil: vPerfil, objetivos: vObjetivos }[st.sheet]();
   else if (st.live && (st.tab === 'entrenar' || st.liveFocus)) h = vLive();
   else h = { inicio: vInicio, entrenar: vEntrenar, rangos: vRangos, registro: vRegistro, amigos: vAmigos }[st.tab]();
   $('scr').innerHTML = h;
@@ -1359,6 +1456,17 @@ document.addEventListener('click', async ev => {
   if (d.tab) { st.logro = null; st.panel = null; go(d.tab); return; }
   if (d.go) { go(d.go); return; }
   if (d.who) { st.who = d.who; st.mus = null; render(); return; }
+  if (st.sheet === 'ejform' && ejd) {
+    if (d.m && b.closest('.tap')) { leerFormEj(); const m = d.m; if (!ejd.p) { ejd.p = m; ejd.s = ejd.s.filter(x => x !== m); } else if (m === ejd.p) { ejd.p = null; ejd.base = ''; } else if (ejd.s.includes(m)) ejd.s = ejd.s.filter(x => x !== m); else if (ejd.s.length < 6) ejd.s.push(m); else toast('Máximo 6 músculos secundarios.'); render(); return; }
+    if (d.ejtipo) { leerFormEj(); ejd.t = d.ejtipo; render(); return; }
+    if (d.cancelej !== undefined) { const v = ejd.volver, n = ejd.exn; ejd = null; st.sheet = v || 'buscar'; if (v === 'ficha') st.exn = n; render(); return; }
+    if (d.guardarej !== undefined) { guardarEj(); return; }
+  }
+  if (d.crearej !== undefined) { if (abrirFormEj()) { render(); $('scr').scrollTop = 0; } return; }
+  if (d.editej) { if (abrirFormEj(d.editej)) { render(); $('scr').scrollTop = 0; } return; }
+  if (d.borrarej !== undefined) { if (st.live) { toast('Termina la sesión en curso para borrar ejercicios.'); return; } const id = +d.borrarej || ejd?.id; if (!EXID[id]) return; if (st.sheet === 'ejform') leerFormEj(); st.panel = { tipo: 'borrarej', id }; render(); return; }
+  if (d.confirmaborrarej !== undefined) { borrarEj(st.panel.id); return; }
+  if (d.bmios !== undefined) { bq.mios = !bq.mios; render(); return; }
   if (d.m && b.closest('.tap')) { if (st.tab === 'inicio' && !st.sheet) { st.musSem = st.musSem === d.m ? null : d.m; } else st.mus = st.mus === d.m ? null : d.m; render(); return; }
   if (d.mus !== undefined) { st.mus = null; render(); return; }
   if (d.ex) { st.prevSheet = st.sheet; st.sheet = 'ficha'; st.exn = d.ex; render(); $('scr').scrollTop = 0; return; }
@@ -1437,6 +1545,7 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('change', ev => {
   const t = ev.target, d = t.dataset;
+  if (t.name === 'ejbase' && st.sheet === 'ejform' && ejd) { leerFormEj(); const y = $('scr').scrollTop; render(); $('scr').scrollTop = y; return; }
   if (t.id === 'feq') { bq.eq = t.value; render(); return; }
   if (t.id === 'ft') { bq.t = t.value; render(); return; }
   if (t.id === 'prog') { st.prog = t.value; render(); return; }
@@ -1498,7 +1607,7 @@ sb.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY') { st.auth = 'reset'; YO = null; ME = null; setTimeout(showAuth); return; }
   if (session && session.user) { if (st.auth !== 'reset') setTimeout(() => boot(session.user)); }
   else if (!navigator.onLine && lsGet(AUTH_KEY)?.user) { const u = lsGet(AUTH_KEY).user; setTimeout(() => boot(u)); } // sin red no se puede renovar la sesión: se usa la guardada hasta que vuelva la conexión
-  else { try { caches.delete('vynt-datos-v1'); } catch { } $('red')?.remove(); YO = null; ME = null; S = []; U = []; st.live = null; st.sheet = null; st.tab = 'inicio'; if (st.auth === 'sent') st.auth = 'in'; setTimeout(showAuth); }
+  else { try { caches.delete('vynt-datos-v1'); } catch { } $('red')?.remove(); catalogoListo = false; ejd = null; YO = null; ME = null; S = []; U = []; st.live = null; st.sheet = null; st.tab = 'inicio'; if (st.auth === 'sent') st.auth = 'in'; setTimeout(showAuth); }
 });
 setInterval(() => { if (st.live && !st.sheet && st.tab === 'entrenar' && !document.activeElement?.matches('input,select')) { const e = document.querySelector('.top .eyebrow'); if (e) e.textContent = `En curso · ${Math.floor((Date.now() - st.live.t0) / 60000)} min`; } }, 30000);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && (st.logro || (st.panel && st.panel.tipo !== 'consentimiento'))) { st.logro = null; st.panel = null; render(); } });

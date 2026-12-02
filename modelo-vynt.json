@@ -53,12 +53,15 @@
         "Tipo",
         "Descripción",
         "Plano",
-        "Articulaciones"
+        "Articulaciones",
+        "Id creador"
       ],
       "clave": [
         "Id ejercicio"
       ],
-      "foranea": [],
+      "foranea": [
+        "Id creador"
+      ],
       "x": 1138,
       "y": 413
     },
@@ -678,6 +681,27 @@
         {
           "entidad": "ejercicio",
           "cardinalidad": "M",
+          "obligatoria": false
+        },
+        {
+          "entidad": "ejercicio",
+          "cardinalidad": "N",
+          "obligatoria": false
+        }
+      ]
+    },
+    {
+      "id": "disena",
+      "nombre": "DISEÑA",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 738,
+      "y": 80,
+      "conexiones": [
+        {
+          "entidad": "usuario",
+          "cardinalidad": "1",
           "obligatoria": false
         },
         {
