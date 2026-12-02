@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=20';
+import { FORMAS } from './formas.js?v=21';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -35,7 +35,7 @@ let EX = {}, EXID = {}, R = [], GR = {}, M2G = {}, MUS = [], LOGROS = [], VYNT_P
 let OBTF = {}, OBJ = [], OBJID = {};
 let YO = null, ME = null, U = [], UID = {}, S = [], MINE = [], LOGRA = {}, OBT = new Set(), AM = [], LIKES_DADOS = 0;
 const COLORES = ['#5AA9E6', '#FF8A3D', '#9B7BFF', '#6FBF8A', '#F2C230', '#FF9E9E', '#8A9490'];
-let catalogoListo = false;
+let catalogoListo = false, ASIG = [], DE_ENT = [];
 
 async function cargarCatalogo() {
   EX = {}; EXID = {};
@@ -47,7 +47,7 @@ async function cargarCatalogo() {
     all(() => sb.from('trabaja').select('*')),
     all(() => sb.from('exige').select('*').order('id_ejercicio').order('id_rango')),
     all(() => sb.from('logro').select('*').order('id_logro')),
-    all(() => sb.from('plantilla').select('id_plantilla,nombre,id_usuario,fecha_creacion,id_objetivo').order('id_plantilla')),
+    all(() => sb.from('plantilla').select('id_plantilla,nombre,id_usuario,fecha_creacion,id_objetivo,id_alumno').order('id_plantilla')),
     all(() => sb.from('incluye').select('*').order('id_plantilla').order('orden')),
     all(() => sb.from('objetivo').select('*').order('id_objetivo')),
     all(() => sb.from('progresa_a').select('*')),
@@ -73,14 +73,16 @@ async function cargarCatalogo() {
 }
 function plantillas(plants, incl) {
   const by = {}; incl.forEach(i => (by[i.id_plantilla] ||= []).push(i));
-  const mk = p => ({ id: p.id_plantilla, n: p.nombre, u: p.id_usuario, o: p.id_objetivo, t: Date.parse(p.fecha_creacion), e: (by[p.id_plantilla] || []).filter(i => EXID[i.id_ejercicio]).map(i => ({ n: EXID[i.id_ejercicio].n, s: i.series_objetivo || 3, r: i.repeticiones_objetivo || 10, d: i.descanso_seg ?? 90 })) });
+  const mk = p => ({ id: p.id_plantilla, n: p.nombre, u: p.id_usuario, al: p.id_alumno || null, o: p.id_objetivo, t: Date.parse(p.fecha_creacion), e: (by[p.id_plantilla] || []).filter(i => EXID[i.id_ejercicio]).map(i => ({ n: EXID[i.id_ejercicio].n, s: i.series_objetivo || 3, r: i.repeticiones_objetivo || 10, d: i.descanso_seg ?? 90 })) });
   const ps = plants.map(mk);
-  VYNT_PL = ps.filter(p => p.u !== YO && p.e.length);
-  MINE = ps.filter(p => p.u === YO).sort((a, b) => b.t - a.t);
+  VYNT_PL = ps.filter(p => p.u !== YO && !p.al && p.e.length);
+  MINE = ps.filter(p => p.u === YO && !p.al).sort((a, b) => b.t - a.t);
+  ASIG = ps.filter(p => p.u === YO && p.al).sort((a, b) => b.t - a.t); // rutinas que asigno a mis alumnos
+  DE_ENT = ps.filter(p => p.al === YO && p.u !== YO && p.e.length).sort((a, b) => b.t - a.t); // rutinas que me asigna mi entrenador
 }
 async function recargarPlantillas() {
   const [plants, incl] = await Promise.all([
-    all(() => sb.from('plantilla').select('id_plantilla,nombre,id_usuario,fecha_creacion,id_objetivo').order('id_plantilla')),
+    all(() => sb.from('plantilla').select('id_plantilla,nombre,id_usuario,fecha_creacion,id_objetivo,id_alumno').order('id_plantilla')),
     all(() => sb.from('incluye').select('*').order('id_plantilla').order('orden'))]);
   plantillas(plants, incl);
 }
@@ -371,6 +373,7 @@ function vInicio() {
   const total = S.filter(s => s.u === YO).length;
   return `<div class="top"><div><div class="eyebrow">${esc(fdate(Date.now()))}</div><h1>Hola, ${esc(ME.nombre.split(' ')[0])}</h1></div>
    <div class="row">${rk(r.glob, 'Nivel ' + R[r.glob].n)}<button class="av" type="button" data-open="perfil" style="background:var(--lima);border:0" aria-label="Tu perfil">${esc(ME.nombre[0] || 'V')}</button></div></div>
+  ${(() => { const nuevas = DE_ENT.filter(p => !S.some(s => s.u === YO && s.pl === p.id)); return nuevas.length ? `<section class="card cut" style="border-left:3px solid var(--lima)"><div class="eyebrow">De ${esc(miEntrenador()?.nombre || 'tu entrenador')}</div><h2 style="margin:2px 0 8px">${nuevas.length === 1 ? 'Tienes una rutina nueva' : `Tienes ${nuevas.length} rutinas nuevas`}</h2><p class="small mut" style="margin:0 0 10px">${esc(nuevas.map(p => p.n).join(' · '))}</p><button class="btn pri full" type="button" data-irent>Ver mis rutinas</button></section>` : ''; })()}
   ${invitacionesEntrenador().map(v => `<section class="card cut" style="border-left:3px solid var(--lima)"><div class="eyebrow">Invitación</div><h2 style="margin:2px 0 8px">${esc(v.nombre)} quiere ser tu entrenador/a</h2><button class="btn pri full" type="button" data-verinvent="${v.id_entrenador}">Ver invitación</button></section>`).join('')}
   ${!total ? `<section class="card cut" style="border-color:var(--verde)"><h2>Bienvenido a VYNT</h2><p class="small mut" style="margin:0 0 10px">Elige una rutina en Entrenar, marca tus series y al terminar verás tu cuerpo pintado y tus primeros rangos. Si ya entrenas, haz el test de fuerza y empieza con tus rangos reales.</p><button class="btn full" type="button" data-onb>Guía de inicio y test de fuerza</button></section>` : ''}
   ${ME.genero && ME.peso_corporal_kg && ME.fecha_nacimiento ? '' : `<button type="button" class="card cut" data-open="perfil" style="display:block;width:100%;text-align:left;border-color:var(--oro);color:inherit;font:inherit"><h2 style="color:var(--oro)">Completa tu perfil</h2><p class="small mut" style="margin:0">Tus rangos se ajustan a tu sexo, tu peso corporal y tu edad. Te falta: ${[!ME.genero && 'género', !ME.peso_corporal_kg && 'peso', !ME.fecha_nacimiento && 'fecha de nacimiento'].filter(Boolean).join(', ')}. Toca aquí para añadirlo.</p></button>`}
@@ -544,13 +547,16 @@ function vPanel() {
 
 /* ENTRENAR */
 function vEntrenar() {
-  const ps = st.seg === 'vynt' ? VYNT_PL : MINE;
+  const hayEnt = DE_ENT.length || (VIN.length && miEntrenador());
+  if (st.seg === 'ent' && !hayEnt) st.seg = 'vynt';
+  const ps = st.seg === 'vynt' ? VYNT_PL : st.seg === 'ent' ? DE_ENT : MINE;
   return `<div class="top"><div><div class="eyebrow">Entrenar</div><h1>Elige rutina</h1></div><div class="row" style="gap:6px"><button class="btn sm" type="button" data-open="objetivos">Objetivos</button><button class="btn sm" type="button" data-open="buscar">Ejercicios</button></div></div>
-  <div class="seg" role="group" aria-label="Rutinas"><button type="button" data-seg="vynt" aria-pressed="${st.seg === 'vynt'}">Rutinas VYNT</button><button type="button" data-seg="mias" aria-pressed="${st.seg === 'mias'}">Mis plantillas</button></div>
+  <div class="seg" role="group" aria-label="Rutinas"><button type="button" data-seg="vynt" aria-pressed="${st.seg === 'vynt'}">Rutinas VYNT</button><button type="button" data-seg="mias" aria-pressed="${st.seg === 'mias'}">Mis plantillas</button>${hayEnt ? `<button type="button" data-seg="ent" aria-pressed="${st.seg === 'ent'}">De mi entrenador</button>` : ''}</div>
+  ${st.seg === 'ent' && !ps.length ? `<div class="empty" style="margin-bottom:12px">${esc(miEntrenador()?.nombre || 'Tu entrenador')} aún no te ha asignado ninguna rutina.</div>` : ''}
   ${st.seg === 'mias' ? `<div class="grid2" style="margin-bottom:12px"><button class="btn" type="button" data-open="crear">+ Crear plantilla</button><button class="btn" type="button" data-libre>Sesión libre</button></div>${ps.length ? '' : '<div class="empty" style="margin-bottom:12px">Aún no tienes plantillas. Crea una o haz una sesión libre: se guardará como plantilla al terminarla.</div>'}` : ''}
   ${ps.map((p, i) => {
     const ms = [...new Set(p.e.map(x => EX[x.n].p))].slice(0, 4); return `<section class="card cut"><div class="row between"><h2 style="margin:0">${esc(p.n)}</h2><span class="eyebrow">${p.e.length} ejercicios</span></div>
-   <div style="margin:8px 0 10px"><span class="tag objtag">${esc(objDe(p.o).n)}</span>${ms.map(m => `<span class="tag">${esc(m)}</span>`).join('')}</div>
+   <div style="margin:8px 0 10px">${st.seg === 'ent' ? `<span class="tag objtag">De ${esc(miEntrenador()?.nombre || 'tu entrenador')}</span>` : ''}<span class="tag objtag">${esc(objDe(p.o).n)}</span>${ms.map(m => `<span class="tag">${esc(m)}</span>`).join('')}</div>
    <p class="small mut" style="margin:0 0 10px">${p.e.map(x => esc(x.n)).join(' · ')}</p>
    <div class="row"><button class="btn pri sm" type="button" data-start="${st.seg}:${i}">Empezar</button>${st.seg === 'mias' ? `<button class="btn sm" type="button" data-edit="${i}">Editar</button>` : ''}</div></section>`;
   }).join('')}`;
@@ -595,14 +601,15 @@ function chart(h) {
 /* BUSCADOR DE EJERCICIOS */
 const bq = { q: '', g: '', eq: '', t: '', pick: null };
 function vBuscar() {
-  const lista = Object.values(EX).filter(e => !e.cr || e.cr === YO), np = propios().length;
+  const soloCat = bq.pick === 'plant' && draft && draft.al;
+  const lista = Object.values(EX).filter(e => soloCat ? !e.cr : (!e.cr || e.cr === YO)), np = propios().length;
   const eqs = [...new Set(lista.map(e => e.eq))].sort();
   const q = bq.q.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const res = lista.filter(e => (!bq.mios || e.cr === YO) && (!q || e.n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)) && (!bq.g || M2G[e.p] === bq.g) && (!bq.eq || e.eq === bq.eq) && (!bq.t || e.t === bq.t));
+  const res = lista.filter(e => (soloCat || !bq.mios || e.cr === YO) && (!q || e.n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)) && (!bq.g || M2G[e.p] === bq.g) && (!bq.eq || e.eq === bq.eq) && (!bq.t || e.t === bq.t));
   return `<button class="back" type="button" data-close>← Volver</button><h1 style="margin:6px 0 12px">${bq.pick ? 'Añadir ejercicio' : 'Ejercicios'}</h1>
   <input class="txt" id="q" type="search" placeholder="Busca: press, remo, curl…" value="${esc(bq.q)}" aria-label="Buscar ejercicio" style="margin-bottom:10px">
-  <button class="btn full" type="button" data-crearej style="margin-bottom:10px">+ Crear ejercicio <span class="mut small">(${np}/${MAX_PROPIOS})</span></button>
-  <div class="chips" role="group" aria-label="Grupo"><button class="chip" type="button" data-bmios aria-pressed="${!!bq.mios}">Míos</button>${['', ...Object.keys(GR)].map(g => `<button class="chip" type="button" data-bg="${esc(g)}" aria-pressed="${bq.g === g}">${g ? esc(g) : 'Todos'}</button>`).join('')}</div>
+  ${soloCat ? '' : `<button class="btn full" type="button" data-crearej style="margin-bottom:10px">+ Crear ejercicio <span class="mut small">(${np}/${MAX_PROPIOS})</span></button>`}
+  <div class="chips" role="group" aria-label="Grupo">${soloCat ? '' : `<button class="chip" type="button" data-bmios aria-pressed="${!!bq.mios}">Míos</button>`}${['', ...Object.keys(GR)].map(g => `<button class="chip" type="button" data-bg="${esc(g)}" aria-pressed="${bq.g === g}">${g ? esc(g) : 'Todos'}</button>`).join('')}</div>
   <div class="row" style="margin-bottom:12px"><select class="sel" id="feq" aria-label="Equipamiento" style="flex:1"><option value="">Todo el equipamiento</option>${eqs.map(x => `<option ${bq.eq === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
   <select class="sel" id="ft" aria-label="Tipo"><option value="">Cualquier tipo</option><option ${bq.t === 'Compuesto' ? 'selected' : ''}>Compuesto</option><option ${bq.t === 'Aislamiento' ? 'selected' : ''}>Aislamiento</option></select></div>
   <p class="eyebrow">${res.length} ejercicios</p><div class="list">${res.map(e => `<button class="item" type="button" data-${bq.pick ? 'add' : 'ex'}="${esc(e.n)}">${mini(e.n)}<span class="grow"><h3>${esc(e.n)}${e.cr ? ' <span class="tag objtag" style="margin-left:4px">Tuyo</span>' : ''}</h3><span class="small mut">${esc(e.p)} · ${esc(e.eq)}</span></span><span class="mut" aria-hidden="true">${bq.pick ? '+' : '›'}</span></button>`).join('')}${!res.length && bq.mios ? '<div class="empty">Aún no has creado ningún ejercicio.</div>' : ''}</div>`;
@@ -611,7 +618,9 @@ function vBuscar() {
 /* CREAR / EDITAR PLANTILLA */
 let draft = null;
 function vCrear() {
-  return `<button class="back" type="button" data-close>← Cancelar</button><h1 style="margin:6px 0 12px">${draft.id == null ? 'Nueva plantilla' : 'Editar plantilla'}</h1>
+  const para = draft.al ? (VIN.find(v => v.id_alumno === draft.al)?.nombre || 'tu alumno') : null;
+  return `<button class="back" type="button" data-close>← Cancelar</button><h1 style="margin:6px 0 ${para ? 4 : 12}px">${draft.id == null ? (para ? 'Nueva rutina' : 'Nueva plantilla') : (para ? 'Editar rutina' : 'Editar plantilla')}</h1>
+  ${para ? `<p class="small mut" style="margin:0 0 12px">Para <b style="color:var(--ink)">${esc(para)}</b>: le aparecerá en Entrenar → De mi entrenador. Solo se pueden usar ejercicios del catálogo.</p>` : ''}
   <label class="eyebrow" for="pn">Nombre</label><input class="txt" id="pn" value="${esc(draft.n)}" placeholder="Pecho y tríceps" maxlength="60" style="margin:4px 0 14px">
   <p class="eyebrow" style="margin:0 0 6px">Objetivo</p>${chipsObj(draft.o, 'dobj')}
   <section class="card" style="padding:12px">${paramsObj(objDe(draft.o))}${draft.e.length ? `<button class="btn sm full" type="button" data-aplicarobj style="margin-top:10px">Aplicar a todos los ejercicios</button>` : ''}</section>
@@ -619,7 +628,7 @@ function vCrear() {
    <div class="grid3" style="margin-top:8px"><label class="small mut">Series<input class="num" type="number" min="1" max="10" data-f="s" data-i="${i}" value="${x.s}"></label><label class="small mut">Reps<input class="num" type="number" min="1" max="50" data-f="r" data-i="${i}" value="${x.r}"></label><label class="small mut">Descanso (s)<input class="num" type="number" min="0" max="600" step="15" data-f="d" data-i="${i}" value="${x.d}"></label></div></section>`).join('') : '<div class="empty" style="margin-bottom:12px">Añade al menos un ejercicio.</div>'}
   <button class="btn full" type="button" data-open="pick" style="margin-bottom:10px">+ Añadir ejercicio</button>
   <p class="small" id="perr" style="color:var(--rojo);min-height:1.2em;margin:0 0 6px"></p>
-  <button class="btn pri full" type="button" data-save ${st.busy ? 'disabled' : ''}>${st.busy ? 'Guardando…' : 'Guardar plantilla'}</button>
+  <button class="btn pri full" type="button" data-save ${st.busy ? 'disabled' : ''}>${st.busy ? 'Guardando…' : draft.al ? (draft.id == null ? 'Asignar rutina' : 'Guardar rutina') : 'Guardar plantilla'}</button>
   ${draft.id != null ? `<button class="btn ghost full" type="button" data-delpl style="margin-top:10px;color:var(--rojo)">Borrar plantilla</button>` : ''}`;
 }
 async function guardarPlantilla() {
@@ -627,7 +636,7 @@ async function guardarPlantilla() {
   const n = draft.n, rows = id => draft.e.map((x, i) => ({ id_plantilla: id, id_ejercicio: EX[x.n].id, orden: i + 1, series_objetivo: Math.min(10, Math.max(1, x.s | 0)), repeticiones_objetivo: Math.min(50, Math.max(1, x.r | 0)), descanso_seg: Math.min(600, Math.max(0, x.d | 0)) }));
   let id = draft.id;
   if (id == null) {
-    id = ok(await sb.from('plantilla').insert({ nombre: n, id_usuario: YO, id_objetivo: draft.o }).select('id_plantilla').single()).id_plantilla;
+    id = ok(await sb.from('plantilla').insert({ nombre: n, id_usuario: YO, id_objetivo: draft.o, id_alumno: draft.al || null }).select('id_plantilla').single()).id_plantilla;
   } else {
     ok(await sb.from('plantilla').update({ nombre: n, id_objetivo: draft.o }).eq('id_plantilla', id));
     ok(await sb.from('incluye').delete().eq('id_plantilla', id));
@@ -1412,6 +1421,9 @@ function vAlumno(id) {
   <h1 style="margin:6px 0 8px">${esc(a.nombre)}</h1><div style="margin-bottom:10px"><span class="tag objtag">Tu alumno desde el ${esc(fechaCorta(v.fecha_alta))}</span><span class="tag">${v.permiso_datos_fisicos ? 'Ves su peso y su edad' : 'Sin acceso a su peso y su edad'}</span></div>
   ${a.cargando && !a.full ? '<p class="small mut">Cargando su historial…</p>' : ''}
   ${html}
+  <section class="card cut"><h2>Rutinas asignadas</h2>
+   ${ASIG.filter(p => p.al === id).length ? `<div class="list">${ASIG.filter(p => p.al === id).map(p => { const veces = (a.full || a.ses28 || []).filter(s => s.pl === p.id).length; return `<div class="item"><span class="grow"><h3>${esc(p.n)}</h3><span class="small mut">${esc(objDe(p.o).n)} · ${p.e.length} ejercicios · ${veces ? `hecha ${veces} ${veces === 1 ? 'vez' : 'veces'}` : 'aún sin hacer'}</span></span><button class="btn sm" type="button" data-editasig="${p.id}">Editar</button></div>`; }).join('')}</div>` : '<p class="small mut" style="margin:0 0 4px">Aún no le has asignado ninguna rutina.</p>'}
+   <button class="btn full" type="button" data-nuevaasig="${id}" style="margin-top:10px">+ Nueva rutina para ${esc(a.nombre)}</button></section>
   <section class="card cut"><h2>Informe mensual</h2>${!v.permiso_datos_fisicos ? '<p class="small mut" style="margin:0">Para crear su informe necesitas que tu alumno te deje ver su peso y su edad: los rangos del mes se calculan con ellos. Puede activarlo en su perfil.</p>' : !a.full ? '<p class="small mut" style="margin:0">Cargando…</p>' : meses.length ? `<div class="row" style="gap:8px"><select class="sel grow" id="mesalu" aria-label="Mes del informe" style="min-height:44px">${meses.map(k => `<option value="${k}">${esc(mesNombre(k)[0].toUpperCase() + mesNombre(k).slice(1))}</option>`).join('')}</select><button class="btn pri" type="button" data-informealu="${id}">Descargar PDF</button></div>` : '<p class="small mut" style="margin:0">Aún no hay sesiones.</p>'}</section>
   <button class="btn ghost full" type="button" data-terminar="${id}" style="color:var(--rojo)">Dejar de entrenar a ${esc(a.nombre)}</button>`;
 }
@@ -1441,7 +1453,7 @@ function buscarAlumnos() {
 const ERR_ENT = { VYNT_TIENE: 'Esa persona ya tiene entrenador.', VYNT_LIMITE: 'Has llegado al máximo de 30 alumnos.', VYNT_YA: 'Ya la has invitado.', VYNT_NO_ENTRENADOR: 'Activa el modo entrenador en tu perfil.', VYNT_INVITACION: 'La invitación ya no existe.' };
 async function accionEntrena(fn, args, okMsg) {
   if (sinRed()) return false;
-  try { ok(await sb.rpc(fn, args)); await cargarVinculos(); st.alumnosListos = false; if (okMsg) toast(okMsg); render(); return true; }
+  try { ok(await sb.rpc(fn, args)); await cargarVinculos(); await recargarPlantillas(); st.alumnosListos = false; if (okMsg) toast(okMsg); render(); return true; }
   catch (e) { console.error(e); const m = String(e.message || e), k = Object.keys(ERR_ENT).find(k => m.includes(k)); toast(k ? ERR_ENT[k] : 'No se pudo completar. Inténtalo otra vez.'); await cargarVinculos(); render(); return false; }
 }
 function vEntrenadorPerfil() { // secciones del perfil: ser entrenador y mi entrenador
@@ -1629,6 +1641,7 @@ document.addEventListener('click', async ev => {
   }
   if (d.noconsent !== undefined) { st.panel = null; await sb.auth.signOut(); return; }
   if (d.informe !== undefined) { generarInforme(b); return; }
+  if (d.irent !== undefined) { st.tab = 'entrenar'; st.seg = 'ent'; st.sheet = null; render(); $('scr').scrollTop = 0; return; }
   if (d.invitar) { accionEntrena('invitar_alumno', { p_alumno: d.invitar }, 'Invitación enviada'); return; }
   if (d.terminar) { st.panel = { tipo: 'terminar', id: d.terminar }; render(); return; }
   if (d.confirmaterminar !== undefined) {
@@ -1693,7 +1706,7 @@ document.addEventListener('click', async ev => {
   if (d.m && b.closest('.tap')) { if (st.tab === 'inicio' && !st.sheet) { st.musSem = st.musSem === d.m ? null : d.m; } else st.mus = st.mus === d.m ? null : d.m; render(); return; }
   if (d.mus !== undefined) { st.mus = null; render(); return; }
   if (d.ex) { st.prevSheet = st.sheet; st.sheet = 'ficha'; st.exn = d.ex; render(); $('scr').scrollTop = 0; return; }
-  if (d.close !== undefined) { if (st.sheet === 'ficha' && st.prevSheet) { st.sheet = st.prevSheet; st.prevSheet = null; } else if (st.sheet === 'buscar' && bq.pick === 'plant') { st.sheet = 'crear'; bq.pick = null; } else { st.sheet = null; bq.pick = null; } render(); return; }
+  if (d.close !== undefined) { if (st.sheet === 'ficha' && st.prevSheet) { st.sheet = st.prevSheet; st.prevSheet = null; } else if (st.sheet === 'buscar' && bq.pick === 'plant') { st.sheet = 'crear'; bq.pick = null; } else if (st.sheet === 'crear' && draft && draft.al) { st.alu = draft.al; st.sheet = 'alumno'; } else { st.sheet = null; bq.pick = null; } render(); return; }
   if (d.seg) { st.seg = d.seg; render(); return; }
   if (d.open === 'buscar') { bq.pick = null; st.prevSheet = null; st.sheet = 'buscar'; render(); return; }
   if (d.open === 'perfil') { st.mapaDraft = null; st.sheet = 'perfil'; render(); return; }
@@ -1703,21 +1716,23 @@ document.addEventListener('click', async ev => {
   if (d.open === 'pickLive') { bq.pick = 'live'; st.sheet = 'buscar'; render(); $('scr').scrollTop = 0; return; }
   if (d.add) { const e = EX[d.add]; if (bq.pick === 'plant') { const o = objDe(draft.o); draft.e.push({ n: e.n, s: o.s, r: repsObj(o), d: o.desc }); st.sheet = 'crear'; } else { const o = objDe(st.live.obj); st.live.items.push(itemDe(e.n, o.s, repsObj(o), o.desc, o)); st.sheet = null; } bq.pick = null; render(); return; }
   if (d.bg !== undefined) { bq.g = d.bg; render(); return; }
+  if (d.nuevaasig) { draft = { n: '', e: [], id: null, o: objDe().id, al: d.nuevaasig }; st.sheet = 'crear'; render(); $('scr').scrollTop = 0; return; }
+  if (d.editasig) { const p = ASIG.find(x => x.id === +d.editasig); if (!p) return; draft = { n: p.n, e: p.e.map(x => ({ ...x })), id: p.id, o: p.o, al: p.al }; st.sheet = 'crear'; render(); $('scr').scrollTop = 0; return; }
   if (d.edit !== undefined) { const p = MINE[+d.edit]; draft = { n: p.n, e: p.e.map(x => ({ ...x })), id: p.id, o: p.o }; st.sheet = 'crear'; render(); return; }
   if (d.rm !== undefined) { draft.n = $('pn').value; draft.e.splice(+d.rm, 1); render(); return; }
   if (d.save !== undefined) {
     draft.n = $('pn').value.trim(); if (!draft.n) { $('perr').textContent = 'Ponle un nombre a la plantilla.'; return; } if (!draft.e.length) { $('perr').textContent = 'Añade al menos un ejercicio.'; return; }
     st.busy = true; render();
-    try { await guardarPlantilla(); st.sheet = null; st.seg = 'mias'; toast('Plantilla guardada'); } catch (e) { console.error(e); toast('No se pudo guardar la plantilla.'); }
+    try { await guardarPlantilla(); if (draft.al) { st.alu = draft.al; st.sheet = 'alumno'; toast('Rutina asignada'); } else { st.sheet = null; st.seg = 'mias'; toast('Plantilla guardada'); } } catch (e) { console.error(e); toast(String(e.message || '').includes('VYNT_PROPIOS') ? 'Las rutinas para alumnos solo pueden llevar ejercicios del catálogo.' : 'No se pudo guardar la plantilla.'); }
     st.busy = false; render(); return;
   }
   if (d.delpl !== undefined) {
     if (sinRed()) return;
     const { error } = await sb.from('plantilla').delete().eq('id_plantilla', draft.id);
-    if (error) { toast(error.code === '23503' ? 'No se puede borrar: ya tiene sesiones registradas.' : 'No se pudo borrar.'); return; }
-    await recargarPlantillas(); st.sheet = null; toast('Plantilla borrada'); render(); return;
+    if (error) { toast(error.code === '23503' ? (draft.al ? 'Tu alumno ya la ha usado: no se puede borrar, pero puedes editarla.' : 'No se puede borrar: ya tiene sesiones registradas.') : 'No se pudo borrar.'); return; }
+    await recargarPlantillas(); if (draft.al) { st.alu = draft.al; st.sheet = 'alumno'; } else st.sheet = null; toast('Plantilla borrada'); render(); return;
   }
-  if (d.start) { const [k, i] = d.start.split(':'); const p = k === 'vynt' ? VYNT_PL[+i] : MINE[+i]; st.panel = { tipo: 'empezar', p, o: p.o }; render(); return; }
+  if (d.start) { const [k, i] = d.start.split(':'); const p = k === 'vynt' ? VYNT_PL[+i] : k === 'ent' ? DE_ENT[+i] : MINE[+i]; st.panel = { tipo: 'empezar', p, o: p.o }; render(); return; }
   if (d.libre !== undefined) { st.panel = { tipo: 'empezar', p: null, o: objDe().id }; render(); return; }
   if (d.tipo) { const [i, j] = ij(d.tipo); const s = st.live.items[i].sets[j]; s.tipo = s.tipo === 'C' ? 'E' : 'C'; render(); return; }
   if (d.addset !== undefined) { const it = st.live.items[+d.addset]; const l = it.sets[it.sets.length - 1] || { w: 0, r: 10 }; it.sets.push({ w: l.w, r: l.r, tipo: 'E', rpe: '', done: false }); render(); return; }

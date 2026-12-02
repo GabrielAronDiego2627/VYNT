@@ -31,14 +31,16 @@
         "Nombre",
         "Fecha de creación",
         "Id usuario",
-        "Id objetivo"
+        "Id objetivo",
+        "Id alumno"
       ],
       "clave": [
         "Id plantilla"
       ],
       "foranea": [
         "Id usuario",
-        "Id objetivo"
+        "Id objetivo",
+        "Id alumno"
       ],
       "x": 738,
       "y": 413
@@ -740,6 +742,27 @@
         },
         {
           "entidad": "usuario",
+          "cardinalidad": "N",
+          "obligatoria": false
+        }
+      ]
+    },
+    {
+      "id": "asigna",
+      "nombre": "ASIGNA",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 538,
+      "y": 338,
+      "conexiones": [
+        {
+          "entidad": "usuario",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "plantilla",
           "cardinalidad": "N",
           "obligatoria": false
         }
