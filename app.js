@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=21';
+import { FORMAS } from './formas.js?v=22';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -141,6 +141,7 @@ async function cargarUsuario() {
   const { count } = await sb.from('le_gusta').select('id_sesion', { count: 'exact', head: true }).eq('id_usuario', YO);
   LIKES_DADOS = count || 0;
   await cargarVinculos();
+  await cargarComentarios();
 }
 
 /* rangos */
@@ -355,7 +356,7 @@ const TABS = [['inicio', 'Inicio'], ['entrenar', 'Entrenar'], ['rangos', 'Rangos
 const entrantes = () => AM.filter(a => a.estado === 'pendiente' && a.id_amigo === YO);
 function nav() {
   const n = entrantes().length;
-  $('tabs').innerHTML = TABS.map(([k, l]) => `<button type="button" data-tab="${k}" ${st.tab === k && !st.sheet && !st.live ? 'aria-current="page"' : ''}>${ICON[k]}<span>${l}${k === 'amigos' && n ? `<span class="badge">${n}</span>` : ''}</span></button>`).join('');
+  $('tabs').innerHTML = TABS.map(([k, l]) => `<button type="button" data-tab="${k}" ${st.tab === k && !st.sheet && !st.live ? 'aria-current="page"' : ''}>${ICON[k]}<span>${l}${k === 'amigos' && n ? `<span class="badge">${n}</span>` : ''}${k === 'registro' && comNoLeidos().length ? `<span class="badge">${comNoLeidos().length}</span>` : ''}</span></button>`).join('');
 }
 function go(t) { st.tab = t; st.sheet = null; render(); $('scr').scrollTop = 0; }
 
@@ -374,6 +375,7 @@ function vInicio() {
   return `<div class="top"><div><div class="eyebrow">${esc(fdate(Date.now()))}</div><h1>Hola, ${esc(ME.nombre.split(' ')[0])}</h1></div>
    <div class="row">${rk(r.glob, 'Nivel ' + R[r.glob].n)}<button class="av" type="button" data-open="perfil" style="background:var(--lima);border:0" aria-label="Tu perfil">${esc(ME.nombre[0] || 'V')}</button></div></div>
   ${(() => { const nuevas = DE_ENT.filter(p => !S.some(s => s.u === YO && s.pl === p.id)); return nuevas.length ? `<section class="card cut" style="border-left:3px solid var(--lima)"><div class="eyebrow">De ${esc(miEntrenador()?.nombre || 'tu entrenador')}</div><h2 style="margin:2px 0 8px">${nuevas.length === 1 ? 'Tienes una rutina nueva' : `Tienes ${nuevas.length} rutinas nuevas`}</h2><p class="small mut" style="margin:0 0 10px">${esc(nuevas.map(p => p.n).join(' · '))}</p><button class="btn pri full" type="button" data-irent>Ver mis rutinas</button></section>` : ''; })()}
+  ${comNoLeidos().length ? `<section class="card cut" style="border-left:3px solid var(--lima)"><div class="eyebrow">${esc(comNoLeidos()[comNoLeidos().length - 1].autor)}</div><h2 style="margin:2px 0 8px">${comNoLeidos().length === 1 ? 'Ha comentado tu sesión' : `${comNoLeidos().length} comentarios nuevos`}</h2><p class="small" style="margin:0 0 10px;white-space:pre-wrap">${esc(comNoLeidos()[comNoLeidos().length - 1].texto.slice(0, 140))}${comNoLeidos()[comNoLeidos().length - 1].texto.length > 140 ? '…' : ''}</p><button class="btn pri full" type="button" data-tab="registro">Leer</button></section>` : ''}
   ${invitacionesEntrenador().map(v => `<section class="card cut" style="border-left:3px solid var(--lima)"><div class="eyebrow">Invitación</div><h2 style="margin:2px 0 8px">${esc(v.nombre)} quiere ser tu entrenador/a</h2><button class="btn pri full" type="button" data-verinvent="${v.id_entrenador}">Ver invitación</button></section>`).join('')}
   ${!total ? `<section class="card cut" style="border-color:var(--verde)"><h2>Bienvenido a VYNT</h2><p class="small mut" style="margin:0 0 10px">Elige una rutina en Entrenar, marca tus series y al terminar verás tu cuerpo pintado y tus primeros rangos. Si ya entrenas, haz el test de fuerza y empieza con tus rangos reales.</p><button class="btn full" type="button" data-onb>Guía de inicio y test de fuerza</button></section>` : ''}
   ${ME.genero && ME.peso_corporal_kg && ME.fecha_nacimiento ? '' : `<button type="button" class="card cut" data-open="perfil" style="display:block;width:100%;text-align:left;border-color:var(--oro);color:inherit;font:inherit"><h2 style="color:var(--oro)">Completa tu perfil</h2><p class="small mut" style="margin:0">Tus rangos se ajustan a tu sexo, tu peso corporal y tu edad. Te falta: ${[!ME.genero && 'género', !ME.peso_corporal_kg && 'peso', !ME.fecha_nacimiento && 'fecha de nacimiento'].filter(Boolean).join(', ')}. Toca aquí para añadirlo.</p></button>`}
@@ -448,6 +450,7 @@ function vPanel() {
    <button class="btn full" type="button" data-cerrarpanel>Cancelar</button></div>`;
   }
   if (p.tipo === 'invent') return panelInvitacion(p);
+  if (p.tipo === 'comentar') return panelComentar(p);
   if (p.tipo === 'terminar' || p.tipo === 'dejarentrenar') {
     const v = VIN.find(x => (x.id_entrenador === YO && x.id_alumno === p.id) || (x.id_alumno === YO && x.id_entrenador === p.id));
     const t = p.tipo === 'dejarentrenar' ? 'Dejar de ser entrenador/a' : !v ? 'Terminar' : v.id_entrenador === YO ? (v.estado === 'pendiente' ? `Cancelar la invitación a ${v.nombre}` : `Dejar de entrenar a ${v.nombre}`) : `Dejar de entrenar con ${v.nombre}`;
@@ -846,12 +849,14 @@ function vRegistro() {
   const done = [...new Set(mias.flatMap(s => s.series.map(x => x.ex)))].sort();
   if (!st.prog || !done.includes(st.prog)) st.prog = done.includes('Press banca') ? 'Press banca' : done[0];
   const hist = []; [...mias].reverse().forEach(s => { let b = 0; s.series.forEach(x => { if (x.ex === st.prog && x.tipo === 'E') b = Math.max(b, e1(x.w, x.r)); }); if (b) hist.push([s.t, b]); });
+  if (comNoLeidos().length) setTimeout(marcarLeidos);
   return `<div class="top"><div><div class="eyebrow">Registro</div><h1>Tu progreso</h1></div><span class="eyebrow">${mias.length} sesiones</span></div>
+  ${vComentariosRecibidos()}
   <section class="card cut"><h2>Volumen por semana</h2><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-items:end;height:130px">
   ${wk.map((v, i) => `<div style="display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:4px"><span class="small" style="text-align:center">${(v / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })}t</span><div style="height:${Math.max(3, v / mx * 90)}%;background:${i === 5 ? 'var(--lima)' : 'var(--verde)'};clip-path:polygon(0 8px,100% 0,100% 100%,0 100%)"></div></div>`).join('')}</div>
   <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:4px">${wk.map((_, i) => `<span class="eyebrow" style="text-align:center">${i === 5 ? 'Esta' : '-' + (5 - i)}</span>`).join('')}</div></section>
   <section class="card"><h2>Progreso</h2><select class="sel" id="prog" aria-label="Ejercicio" style="width:100%;margin-bottom:8px">${done.map(n => `<option ${n === st.prog ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${chart(hist)}<p class="small mut" style="margin:6px 0 0">1RM estimado con la fórmula de Epley.</p></section>
-  <section class="card"><h2>Historial</h2><div class="list">${mias.slice(0, 30).map(s => `<div class="item"><span class="grow"><h3>${esc(s.n)}</h3><span class="small mut">${esc(fdate(s.t))} · ${esc(objDe(s.obj).n)} · ${s.dur} min · ${fmt(vol(s))} kg</span></span>${s.pend ? '<span class="tag" style="color:var(--oro)">Por subir</span>' : `<span class="small mut">▲ ${s.likes.size}</span>`}</div>`).join('')}</div></section>`;
+  <section class="card"><h2>Historial</h2><div class="list">${mias.slice(0, 30).map(s => `<div class="item"><span class="grow"><h3>${esc(s.n)}</h3><span class="small mut">${esc(fdate(s.t))} · ${esc(objDe(s.obj).n)} · ${s.dur} min · ${fmt(vol(s))} kg</span>${(() => { const cs = COM.filter(c => c.id_sesion === s.id); return cs.length ? cs.map(c => `<span class="small" style="display:block;margin-top:4px;border-left:2px solid var(--lima);padding-left:8px;white-space:pre-wrap"><b>${esc(c.autor)}:</b> ${esc(c.texto)}</span>`).join('') : ''; })()}</span>${s.pend ? '<span class="tag" style="color:var(--oro)">Por subir</span>' : `<span class="small mut">▲ ${s.likes.size}</span>`}</div>`).join('')}</div></section>`;
 }
 
 /* AMIGOS */
@@ -928,6 +933,8 @@ async function exportarDatos(btn) {
     const perfil = (ok(await sb.rpc('mi_perfil')) || [])[0];
     const sesiones = await all(() => sb.from('sesion').select(SES_COLS).eq('id_usuario', YO).order('id_sesion'));
     const ejercicios_propios = await all(() => sb.from('ejercicio').select('*').eq('id_creador', YO));
+    const comentarios_recibidos = ok(await sb.rpc('mis_comentarios')) || [], comentarios_escritos = await all(() => sb.from('comenta').select('*').eq('id_usuario', YO));
+    const vinculos_entrenador = VIN;
     const pesos = {}; (ok(await sb.rpc('mis_pesos')) || []).forEach(p => pesos[p.id_sesion] = p.peso_corporal_kg);
     sesiones.forEach(s => s.peso_corporal_kg = pesos[s.id_sesion] ?? null);
     const ids = sesiones.map(s => s.id_sesion), series = [];
@@ -940,6 +947,7 @@ async function exportarDatos(btn) {
       all(() => sb.from('alcanza').select('*').eq('id_usuario', YO))]);
     const { data: { user } } = await sb.auth.getUser();
     const datos = { exportado: new Date().toISOString(), app: 'VYNT', cuenta: { correo: user?.email, creada: user?.created_at }, perfil,
+      comentarios_recibidos, comentarios_escritos, vinculos_entrenador,
       ejercicios_propios: ejercicios_propios.map(e => ({ ...e, musculo_principal: EXID[e.id_ejercicio]?.p, musculos_secundarios: EXID[e.id_ejercicio]?.s })),
       plantillas: plantillas.map(p => ({ ...p, ejercicios: incl.filter(i => i.id_plantilla === p.id_plantilla).map(i => ({ ...i, ejercicio: EXID[i.id_ejercicio]?.n })) })),
       sesiones: sesiones.map(s => ({ ...s, series: series.filter(x => x.id_sesion === s.id_sesion).map(x => ({ ...x, ejercicio: EXID[x.id_ejercicio]?.n })) })),
@@ -1338,6 +1346,7 @@ async function cargarAlumnoCompleto(id) { // historial completo y, si hay permis
       a.obtf = {}; obt.forEach(o => { const l = LOGROS.find(x => x.id === o.id_logro); if (l) a.obtf[l.n] = o.fecha; });
     }
     a.full = aSesiones(ses, ser);
+    a.coms = []; for (const c of chunk(ses.map(s => s.id_sesion), 150)) a.coms.push(...await all(() => sb.from('comenta').select('*').eq('id_usuario', YO).in('id_sesion', c)));
   } catch (e) { console.error(e); toast('No se pudieron cargar los datos del alumno.'); }
   a.cargando = false; if (st.sheet === 'alumno') render();
 }
@@ -1414,7 +1423,8 @@ function vAlumno(id) {
     <section class="card"><h2>Volumen semanal</h2><p class="small mut" style="margin:0 0 8px">Media de las últimas 4 semanas. Referencia para ${esc(o.n.toLowerCase())}: ${o.smin}-${o.smax} series por músculo.</p>
      <div class="list">${Object.entries(vz).filter(([z, n]) => n > 0 || GRANDES_M.includes(z)).sort((x, y) => y[1] - x[1]).map(([z, n]) => { const e = estado(n, o); return `<div class="item" style="padding:6px 0"><span class="grow small">${esc(z)}</span><b class="small" style="color:${e === 'ok' ? 'var(--lima)' : e === 'bajo' ? '#D9AE2B' : e === 'alto' ? '#5AA9E6' : 'var(--mut)'}">${fmtS(n)}</b></div>`; }).join('')}</div></section>
     <section class="card"><h2>Equilibrio muscular</h2><div class="list">${eq.map(p => `<div class="item" style="padding:6px 0"><span class="grow small">${esc(p.n)}</span><span class="small" style="color:${p.estado === 'ok' ? 'var(--lima)' : p.estado === 'des' ? '#D9AE2B' : 'var(--mut)'}">${p.estado === 'ok' ? 'Equilibrado' : p.estado === 'des' ? 'Desequilibrio' : 'Sin datos'}</span></div>`).join('')}</div></section>
-    <section class="card"><h2>Últimas sesiones</h2>${L.length ? `<div class="list">${L.slice(-8).reverse().map(s => { const top = s.series.filter(x => x.tipo === 'E').reduce((m, x) => !m || e1(x.w, x.r) > e1(m.w, m.r) ? x : m, null); return `<div class="item" style="align-items:flex-start"><span class="grow"><h3>${esc(s.n)}</h3><span class="small mut">${esc(fdate(s.t))} · ${s.dur} min · ${fmt(vol(s))} kg${top ? ` · mejor: ${esc(top.ex)} ${kg(top.w)} × ${top.r}` : ''}</span></span></div>`; }).join('')}</div>` : '<p class="small mut" style="margin:0">Aún no ha entrenado.</p>'}</section>`;
+    <section class="card"><h2>Últimas sesiones</h2>${L.length ? `<div class="list">${L.slice(-8).reverse().map(s => { const top = s.series.filter(x => x.tipo === 'E').reduce((m, x) => !m || e1(x.w, x.r) > e1(m.w, m.r) ? x : m, null); const cs = (a.coms || []).filter(c => c.id_sesion === s.id).sort((x, y) => Date.parse(x.fecha) - Date.parse(y.fecha)); return `<div class="item" style="align-items:flex-start;flex-wrap:wrap"><span class="grow"><h3>${esc(s.n)}</h3><span class="small mut">${esc(fdate(s.t))} · ${s.dur} min · ${fmt(vol(s))} kg${top ? ` · mejor: ${esc(top.ex)} ${kg(top.w)} × ${top.r}` : ''}</span></span><button class="btn sm" type="button" data-comentar="${s.id}">Comentar</button>
+     ${cs.map(c => `<span class="small" style="flex-basis:100%;display:flex;gap:6px;align-items:flex-start;margin-top:6px;border-left:2px solid var(--lima);padding-left:8px"><span style="flex:1;white-space:pre-wrap">${esc(c.texto)}<span class="mut" style="display:block">${esc(fechaHora(c.fecha))}${c.leido ? ' · Leído' : ''}</span></span><button class="btn sm ghost" type="button" data-borrarcom="${s.id}|${esc(c.fecha)}" aria-label="Borrar comentario">✕</button></span>`).join('')}</div>`; }).join('')}</div>` : '<p class="small mut" style="margin:0">Aún no ha entrenado.</p>'}</section>`;
   });
   const meses = a.full ? [...new Set(a.full.map(s => mesClave(s.t)))].sort((x, y) => y - x) : [];
   return `<button class="back" type="button" data-close>← Volver</button>
@@ -1477,6 +1487,57 @@ function panelInvitacion(p) {
    <label class="interr" style="margin-bottom:12px"><input type="checkbox" id="permisoinv"><span>Dejarle ver también mi <b>peso corporal y mi edad</b> (datos de salud). Es opcional: lo necesita para crear tu informe mensual. Puedes retirarlo en tu perfil.</span></label>
    <button class="btn pri full" type="button" data-aceptarent="${v.id_entrenador}" style="margin-bottom:8px">Aceptar</button>
    <button class="btn full" type="button" data-rechazarent="${v.id_entrenador}">Rechazar</button></div>`;
+}
+
+/* MODO ENTRENADOR · Fase C: COMENTA (comentarios del entrenador en las sesiones) */
+let COM = []; // comentarios recibidos en mis sesiones: { id_usuario, id_sesion, fecha, texto, leido, autor }
+const comNoLeidos = () => COM.filter(c => !c.leido);
+const fechaHora = f => new Date(f).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+async function cargarComentarios() { try { COM = ok(await sb.rpc('mis_comentarios')) || []; } catch (e) { console.warn('comentarios', e); } }
+let leyendo = false;
+async function marcarLeidos() {
+  if (leyendo || !comNoLeidos().length || !navigator.onLine) return; leyendo = true;
+  st.comNuevos = new Set(comNoLeidos().map(c => c.id_sesion + '|' + c.fecha)); // se resaltan en esta visita
+  try { ok(await sb.rpc('leer_comentarios')); COM.forEach(c => c.leido = true); nav(); } catch (e) { console.warn(e); }
+  leyendo = false;
+}
+function vComentariosRecibidos() {
+  if (!COM.length) return '';
+  const ult = [...COM].sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha)).slice(0, 5);
+  return `<section class="card cut"><h2>Comentarios de tu entrenador</h2><div class="list">${ult.map(c => {
+    const s = S.find(x => x.id === c.id_sesion), nuevo = !c.leido || st.comNuevos?.has(c.id_sesion + '|' + c.fecha);
+    return `<div class="item" style="align-items:flex-start;${nuevo ? 'border-left:3px solid var(--lima);padding-left:10px' : ''}"><span class="grow"><span class="small mut" style="display:block">${esc(c.autor)} · ${esc(fechaHora(c.fecha))}${s ? ` · ${esc(s.n)}, ${esc(fdate(s.t))}` : ''}${nuevo ? ' · <b style="color:var(--lima)">Nuevo</b>' : ''}</span><span style="display:block;margin-top:2px;white-space:pre-wrap">${esc(c.texto)}</span></span></div>`;
+  }).join('')}</div></section>`;
+}
+const SUGERENCIAS_COM = ['¡Buena sesión!', 'Cuida la técnica en la bajada.', 'La próxima, sube un poco la carga.', 'Respeta los descansos.', 'Ojo con el volumen: descansa bien.'];
+function panelComentar(p) {
+  const a = ALUS[p.alu], s = a && (a.full || a.ses28 || []).find(x => x.id === p.sid);
+  if (!s) return '';
+  return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
+   <div class="eyebrow">${esc(a.nombre)} · ${esc(fdate(s.t))}</div><h2 id="pt" style="margin:2px 0 10px">Comentar: ${esc(s.n)}</h2>
+   <div class="chips" style="margin-bottom:8px">${SUGERENCIAS_COM.map(t => `<button class="chip" type="button" data-sugcom="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+   <label class="fld"><span class="eyebrow">Tu comentario</span><textarea class="txt" id="comtxt" maxlength="500" rows="4" style="resize:vertical" placeholder="Qué ha ido bien y qué mejorar">${esc(p.txt || '')}</textarea></label>
+   <p class="small mut" id="comcnt" style="margin:-6px 0 10px;text-align:right">${(p.txt || '').length}/500</p>
+   <button class="btn pri full" type="button" data-enviarcom style="margin-bottom:8px">Enviar comentario</button>
+   <button class="btn full" type="button" data-cerrarpanel>Cancelar</button></div>`;
+}
+async function enviarComentario(btn) {
+  const p = st.panel, t = ($('comtxt')?.value || '').trim();
+  if (!t) { toast('Escribe un comentario.'); return; }
+  if (sinRed()) return;
+  btn.disabled = true;
+  try {
+    const row = ok(await sb.from('comenta').insert({ id_usuario: YO, id_sesion: p.sid, texto: t }).select('*').single());
+    const a = ALUS[p.alu]; (a.coms ||= []).push(row);
+    st.panel = null; render(); toast('Comentario enviado');
+  } catch (e) { console.error(e); btn.disabled = false; toast('No se pudo enviar. ¿Sigue siendo tu alumno?'); }
+}
+async function borrarComentario(alu, sid, fecha) {
+  if (sinRed()) return;
+  try {
+    ok(await sb.from('comenta').delete().eq('id_usuario', YO).eq('id_sesion', sid).eq('fecha', fecha));
+    const a = ALUS[alu]; a.coms = (a.coms || []).filter(c => !(c.id_sesion === sid && c.fecha === fecha)); render(); toast('Comentario borrado');
+  } catch (e) { console.error(e); toast('No se pudo borrar.'); }
 }
 
 /* ACCESO (registro / inicio de sesión) */
@@ -1641,6 +1702,10 @@ document.addEventListener('click', async ev => {
   }
   if (d.noconsent !== undefined) { st.panel = null; await sb.auth.signOut(); return; }
   if (d.informe !== undefined) { generarInforme(b); return; }
+  if (d.comentar) { st.panel = { tipo: 'comentar', sid: +d.comentar, alu: st.alu }; render(); setTimeout(() => $('comtxt')?.focus(), 50); return; }
+  if (d.sugcom) { const t = $('comtxt'); if (t) { t.value = (t.value.trim() ? t.value.trim() + ' ' : '') + d.sugcom; t.value = t.value.slice(0, 500); st.panel.txt = t.value; $('comcnt').textContent = t.value.length + '/500'; t.focus(); } return; }
+  if (d.enviarcom !== undefined) { enviarComentario(b); return; }
+  if (d.borrarcom) { const i = d.borrarcom.indexOf('|'); borrarComentario(st.alu, +d.borrarcom.slice(0, i), d.borrarcom.slice(i + 1)); return; }
   if (d.irent !== undefined) { st.tab = 'entrenar'; st.seg = 'ent'; st.sheet = null; render(); $('scr').scrollTop = 0; return; }
   if (d.invitar) { accionEntrena('invitar_alumno', { p_alumno: d.invitar }, 'Invitación enviada'); return; }
   if (d.terminar) { st.panel = { tipo: 'terminar', id: d.terminar }; render(); return; }
@@ -1778,6 +1843,7 @@ document.addEventListener('input', ev => {
   if (t.name === 'pass' && t.closest('form')?.querySelector('.fuerza')) { pintarFuerza(t); return; }
   if (t.id === 'qa') { fa.q = t.value; buscarAmigos(); renderKeep('qa'); return; }
   if (t.id === 'qal') { fal.q = t.value; buscarAlumnos(); renderKeep('qal'); return; }
+  if (t.id === 'comtxt') { if (st.panel) st.panel.txt = t.value; const c = $('comcnt'); if (c) c.textContent = t.value.length + '/500'; return; }
   if (d.w) { const [i, j] = ij(d.w); st.live.items[i].sets[j].w = Math.max(0, +String(t.value).replace(',', '.') || 0); guardarLive(); return; }
   if (d.r) { const [i, j] = ij(d.r); st.live.items[i].sets[j].r = Math.max(1, Math.round(+t.value) || 1); guardarLive(); return; }
   if (d.f) { draft.e[+d.i][d.f] = Math.max(d.f === 'd' ? 0 : 1, +t.value || 0); return; }
@@ -1853,7 +1919,7 @@ sb.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY') { st.auth = 'reset'; YO = null; ME = null; setTimeout(showAuth); return; }
   if (session && session.user) { if (st.auth !== 'reset') setTimeout(() => boot(session.user)); }
   else if (!navigator.onLine && lsGet(AUTH_KEY)?.user) { const u = lsGet(AUTH_KEY).user; setTimeout(() => boot(u)); } // sin red no se puede renovar la sesión: se usa la guardada hasta que vuelva la conexión
-  else { try { caches.delete('vynt-datos-v1'); } catch { } $('red')?.remove(); catalogoListo = false; ejd = null; VIN = []; Object.keys(ALUS).forEach(k => delete ALUS[k]); st.alumnosListos = false; YO = null; ME = null; S = []; U = []; st.live = null; st.sheet = null; st.tab = 'inicio'; if (st.auth === 'sent') st.auth = 'in'; setTimeout(showAuth); }
+  else { try { caches.delete('vynt-datos-v1'); } catch { } $('red')?.remove(); catalogoListo = false; ejd = null; VIN = []; COM = []; Object.keys(ALUS).forEach(k => delete ALUS[k]); st.alumnosListos = false; YO = null; ME = null; S = []; U = []; st.live = null; st.sheet = null; st.tab = 'inicio'; if (st.auth === 'sent') st.auth = 'in'; setTimeout(showAuth); }
 });
 setInterval(() => { if (st.live && !st.sheet && st.tab === 'entrenar' && !document.activeElement?.matches('input,select')) { const e = document.querySelector('.top .eyebrow'); if (e) e.textContent = `En curso · ${Math.floor((Date.now() - st.live.t0) / 60000)} min`; } }, 30000);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && (st.logro || (st.panel && st.panel.tipo !== 'consentimiento'))) { st.logro = null; st.panel = null; render(); } });

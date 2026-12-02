@@ -44,7 +44,7 @@ self.addEventListener('fetch', e => {
   if (url.hostname.endsWith('.supabase.co')) {
     if (!url.pathname.startsWith('/rest/v1/')) return;
     if (req.method === 'GET') { e.respondWith(redPrimero(req, DATOS, req, 8000)); return; }
-    if (req.method === 'POST' && /\/rest\/v1\/rpc\/(mi_perfil|mis_pesos|mis_vinculos|datos_alumno|pesos_alumno)$/.test(url.pathname)) {
+    if (req.method === 'POST' && /\/rest\/v1\/rpc\/(mi_perfil|mis_pesos|mis_vinculos|datos_alumno|pesos_alumno|mis_comentarios)$/.test(url.pathname)) {
       // las funciones de lectura van por POST: se guardan con una clave GET con su cuerpo
       e.respondWith(req.clone().text().then(cuerpo => redPrimero(req, DATOS, new Request(url.href + '?cuerpo=' + encodeURIComponent(cuerpo)), 8000)));
     }

@@ -767,6 +767,40 @@
           "obligatoria": false
         }
       ]
+    },
+    {
+      "id": "comenta",
+      "nombre": "COMENTA",
+      "atributos": [
+        "Id usuario",
+        "Id sesión",
+        "Fecha",
+        "Texto",
+        "Leído"
+      ],
+      "clave": [
+        "Id usuario",
+        "Id sesión",
+        "Fecha"
+      ],
+      "foranea": [
+        "Id usuario",
+        "Id sesión"
+      ],
+      "x": 400,
+      "y": 850,
+      "conexiones": [
+        {
+          "entidad": "usuario",
+          "cardinalidad": "M",
+          "obligatoria": false
+        },
+        {
+          "entidad": "sesion",
+          "cardinalidad": "N",
+          "obligatoria": false
+        }
+      ]
     }
   ]
 }
