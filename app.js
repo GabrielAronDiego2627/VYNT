@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=11';
+import { FORMAS } from './formas.js?v=12';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -49,7 +49,7 @@ async function cargarCatalogo() {
     all(() => sb.from('incluye').select('*').order('id_plantilla').order('orden')),
     all(() => sb.from('objetivo').select('*').order('id_objetivo')),
   ]);
-  OBJ = objs.map(o => ({ id: o.id_objetivo, n: o.nombre, d: o.descripcion, rmin: o.repeticiones_min, rmax: o.repeticiones_max, pmin: +o.porcentaje_1rm_min, pmax: +o.porcentaje_1rm_max, s: o.series, desc: o.descanso_seg, rpemin: o.rpe_min, rpemax: o.rpe_max }));
+  OBJ = objs.map(o => ({ id: o.id_objetivo, n: o.nombre, d: o.descripcion, rmin: o.repeticiones_min, rmax: o.repeticiones_max, pmin: +o.porcentaje_1rm_min, pmax: +o.porcentaje_1rm_max, s: o.series, desc: o.descanso_seg, rpemin: o.rpe_min, rpemax: o.rpe_max, smin: o.series_semanales_min, smax: o.series_semanales_max }));
   OBJID = {}; OBJ.forEach(o => OBJID[o.id] = o);
   const gn = {}; grupos.forEach(g => { gn[g.id_grupo] = g.nombre; GR[g.nombre] = []; });
   const mn = {}; musculos.forEach(m => { mn[m.id_musculo] = m.nombre; GR[gn[m.id_grupo]].push(m.nombre); M2G[m.nombre] = gn[m.id_grupo]; });
@@ -190,6 +190,25 @@ function weekVol(uid) {
   }));
   return v;
 }
+// Series efectivas semanales por músculo (conteo fraccional: principal 1, secundario 0,5; Pelland y col. 2024)
+const PECHO = ['Pecho', 'Pecho superior', 'Pecho inferior'];
+const zona = m => PECHO.includes(m) ? 'Pecho (total)' : m;
+function seriesSemana(uid) {
+  const v = {}; MUS.forEach(m => v[zona(m)] = 0);
+  S.filter(s => s.u === uid && s.t > Date.now() - 7 * DAY).forEach(s => s.series.forEach(x => {
+    if (x.tipo !== 'E' || !EX[x.ex]) return; const e = EX[x.ex];
+    const ms = new Map(); ms.set(zona(e.p), 1); e.s.forEach(m => { const z = zona(m); if (!ms.has(z)) ms.set(z, 0.5); });
+    ms.forEach((f, z) => v[z] += f);
+  }));
+  return v;
+}
+function objetivoSemana(uid) { // el objetivo más usado en los últimos 7 días (o hipertrofia)
+  const c = {}; S.filter(s => s.u === uid && s.t > Date.now() - 7 * DAY).forEach(s => { const o = objDe(s.obj).id; c[o] = (c[o] || 0) + 1; });
+  const best = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; return objDe(best ? +best[0] : undefined);
+}
+const EST = { 0: ['#1E2622', 'Sin entrenar'], bajo: ['#B08A1E', 'Por debajo'], ok: ['#3DBB2E', 'En rango'], alto: ['#5AA9E6', 'Por encima'] };
+const estado = (n, o) => n <= 0 ? '0' : n < o.smin ? 'bajo' : n > o.smax ? 'alto' : 'ok';
+const fmtS = n => (Math.round(n * 2) / 2).toLocaleString('es-ES');
 function superoMarca(uid) { // ¿ha superado alguna vez una marca anterior?
   const best = {};
   for (const s of S.filter(x => x.u === uid).sort((a, b) => a.t - b.t)) {
@@ -291,11 +310,13 @@ function go(t) { st.tab = t; st.sheet = null; render(); $('scr').scrollTop = 0; 
 
 /* INICIO */
 function vInicio() {
-  const r = ranks(YO), wv = weekVol(YO); const max = Math.max(...Object.values(wv), 1);
-  const shades = ['#1E2622', '#18501A', '#2F9E28', '#7CEB5C'];
-  const lvl = v => v <= 0 ? 0 : v < max * .33 ? 1 : v < max * .66 ? 2 : 3;
+  const r = ranks(YO), sv = seriesSemana(YO);
   const ss = S.filter(s => s.u === YO && s.t > Date.now() - 7 * DAY);
-  const olv = ss.length ? MUS.filter(m => wv[m] === 0) : [];
+  const oRef = st.objRef ? objDe(st.objRef) : objetivoSemana(YO);
+  const zonas = Object.keys(sv);
+  const faltan = ss.length ? zonas.filter(z => sv[z] < oRef.smin).sort((a, b) => (oRef.smin - sv[b]) - (oRef.smin - sv[a])) : [];
+  const sobran = zonas.filter(z => sv[z] > oRef.smax).sort((a, b) => sv[b] - sv[a]);
+  const enRango = zonas.filter(z => sv[z] >= oRef.smin && sv[z] <= oRef.smax).length;
   const mk = marks(YO), prevMk = marks(YO, Date.now() - 14 * DAY);
   const recs = Object.entries(mk).filter(([n, o]) => o.t > Date.now() - 14 * DAY && (!prevMk[n] || o.v > prevMk[n].v)).sort((a, b) => b[1].t - a[1].t).slice(0, 3);
   const total = S.filter(s => s.u === YO).length;
@@ -304,10 +325,16 @@ function vInicio() {
   ${!total ? `<section class="card cut" style="border-color:var(--verde)"><h2>Bienvenido a VYNT</h2><p class="small mut" style="margin:0 0 10px">Elige una rutina en Entrenar, marca tus series y al terminar verás tu cuerpo pintado y tus primeros rangos.</p></section>` : ''}
   ${ME.genero && ME.peso_corporal_kg && ME.fecha_nacimiento ? '' : `<button type="button" class="card cut" data-open="perfil" style="display:block;width:100%;text-align:left;border-color:var(--oro);color:inherit;font:inherit"><h2 style="color:var(--oro)">Completa tu perfil</h2><p class="small mut" style="margin:0">Tus rangos se ajustan a tu sexo, tu peso corporal y tu edad. Te falta: ${[!ME.genero && 'género', !ME.peso_corporal_kg && 'peso', !ME.fecha_nacimiento && 'fecha de nacimiento'].filter(Boolean).join(', ')}. Toca aquí para añadirlo.</p></button>`}
   <div class="grid3" style="margin-bottom:12px"><div class="stat"><b>${ss.length}</b><span>sesiones · 7 días</span></div><div class="stat"><b>${(ss.reduce((a, s) => a + vol(s), 0) / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })}<small style="font-size:15px"> t</small></b><span>movidas · 7 días</span></div><div class="stat"><b>${recs.length}</b><span>récords · 14 días</span></div></div>
-  <section class="card cut"><div class="row between"><h2>Tu semana</h2><span class="eyebrow">Volumen 7 días</span></div>
-  ${body(m => shades[lvl(wv[m])], { label: 'Músculos entrenados esta semana' })}
-  <div class="legend" style="margin-top:6px"><span><i class="sq" style="background:${shades[0]}"></i>Sin entrenar</span><span><i class="sq" style="background:${shades[1]}"></i>Poco</span><span><i class="sq" style="background:${shades[2]}"></i>Medio</span><span><i class="sq" style="background:${shades[3]}"></i>Mucho</span></div>
-  ${olv.length ? `<p class="small" style="margin:10px 0 0"><b style="color:var(--oro)">Olvidados:</b> <span class="mut">${olv.map(esc).join(', ')}</span></p>` : ''}</section>
+  <section class="card cut"><div class="row between"><h2>Tu semana</h2><span class="eyebrow">Series efectivas · 7 días</span></div>
+  <p class="small mut" style="margin:-2px 0 6px">Referencia: <b style="color:var(--ink)">${esc(oRef.n)}</b>, ${oRef.smin}–${oRef.smax} series por músculo y semana.</p>
+  ${chipsObj(oRef.id, 'objref')}
+  ${body(m => EST[estado(sv[zona(m)], oRef)][0], { tap: true, label: 'Series semanales por músculo frente a la referencia', sel: st.musSem })}
+  <div class="legend" style="margin-top:6px">${Object.values(EST).map(([c, t]) => `<span><i class="sq" style="background:${c}"></i>${t}</span>`).join('')}</div>
+  ${st.musSem ? (() => { const z = zona(st.musSem), n = sv[z], e = estado(n, oRef); return `<div class="sugbox ${e === 'ok' ? 'sube' : e === 'bajo' ? 'baja' : ''}" style="margin-top:10px"><p><b>${esc(z)}</b>: ${fmtS(n)} series esta semana · referencia ${oRef.smin}–${oRef.smax}. ${e === '0' ? 'Aún no lo has entrenado esta semana.' : e === 'bajo' ? `Te faltan <b>${fmtS(oRef.smin - n)}</b> para el mínimo.` : e === 'alto' ? 'Estás por encima: más series ya no suman tanto y aumentan la fatiga.' : 'Estás en rango. ¡Bien!'}</p></div>`; })() : ''}
+  ${ss.length ? `<p class="small" style="margin:10px 0 4px"><b style="color:var(--lima)">${enRango}</b> <span class="mut">de ${zonas.length} músculos en rango.</span></p>` : '<p class="small mut" style="margin:10px 0 0">Cuando entrenes esta semana verás aquí qué músculos van cortos de volumen.</p>'}
+  ${faltan.length ? `<p class="small" style="margin:6px 0 0"><b style="color:#D9AE2B">Te faltan:</b> <span class="mut">${faltan.slice(0, 6).map(z => `${esc(z)} (${fmtS(oRef.smin - sv[z])})`).join(', ')}${faltan.length > 6 ? ` y ${faltan.length - 6} más` : ''}</span></p>` : ''}
+  ${sobran.length ? `<p class="small" style="margin:6px 0 0"><b style="color:#5AA9E6">Por encima:</b> <span class="mut">${sobran.map(z => `${esc(z)} (${fmtS(sv[z])})`).join(', ')}</span></p>` : ''}
+  <button class="ayuda" type="button" data-porque="volumen" style="margin-top:8px">¿De dónde salen estas referencias?</button></section>
   <button class="btn pri full" type="button" data-go="entrenar" style="margin-bottom:12px">${st.live ? 'Volver a la sesión' : 'Empezar entrenamiento'}</button>
   <section class="card"><h2>Últimos récords</h2>${recs.length ? `<div class="list">${recs.map(([n, o]) => { const x = r.ex[n]; return `<button class="item" type="button" data-ex="${esc(n)}">${mini(n)}<span class="grow"><h3>${esc(n)}</h3><span class="small mut">${esc(fdate(o.t))} · 1RM estimado ${kg(o.v)}</span></span>${rk(x.o)}</button>`; }).join('')}</div>` : '<div class="empty">Aún no hay récords recientes.</div>'}</section>
   <section class="card"><div class="row between"><h2>Logros</h2><span class="eyebrow">${OBT.size}/${LOGROS.length}</span></div><div class="grid3">${LOGROS.map(l => `<button type="button" class="logro${OBT.has(l.n) ? '' : ' off'}" data-logro="${esc(l.n)}" aria-label="${esc(l.n)}: ${OBT.has(l.n) ? 'conseguido' : 'pendiente'}. Ver cómo se consigue"><span class="ic" aria-hidden="true">${l.i}</span><b>${esc(l.n)}</b></button>`).join('')}</div></section>`;
@@ -342,7 +369,7 @@ function sugerido(n, o) { // peso propuesto a partir de tu 1RM estimado y el % d
   const e = EX[n], m = marks(YO)[n]; if (!e || !m || !m.v || corporal(e)) return null;
   const pct = (o.pmin + o.pmax) / 2; return { w: Math.max(0, r25(m.v * pct / 100)), pct: Math.round(pct) };
 }
-const paramsObj = o => `<div class="grid3 params"><div class="stat"><b>${o.rmin}–${o.rmax}</b><span>repeticiones</span></div><div class="stat"><b>${o.pmin}–${o.pmax}<small> %</small></b><span>de tu 1RM</span></div><div class="stat"><b>${o.s}</b><span>series</span></div><div class="stat"><b>${o.desc >= 120 ? (o.desc / 60).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + '<small> min</small>' : o.desc + '<small> s</small>'}</b><span>descanso</span></div><div class="stat"><b>${o.rpemin}–${o.rpemax}</b><span>RPE · RIR ${rir(o.rpemax)}–${rir(o.rpemin)}</span></div></div>`;
+const paramsObj = o => `<div class="grid3 params"><div class="stat"><b>${o.rmin}–${o.rmax}</b><span>repeticiones</span></div><div class="stat"><b>${o.pmin}–${o.pmax}<small> %</small></b><span>de tu 1RM</span></div><div class="stat"><b>${o.s}</b><span>series</span></div><div class="stat"><b>${o.desc >= 120 ? (o.desc / 60).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + '<small> min</small>' : o.desc + '<small> s</small>'}</b><span>descanso</span></div><div class="stat"><b>${o.rpemin}–${o.rpemax}</b><span>RPE · RIR ${rir(o.rpemax)}–${rir(o.rpemin)}</span></div>${o.smin ? `<div class="stat"><b>${o.smin}–${o.smax}</b><span>series/semana por músculo</span></div>` : ''}</div>`;
 const chipsObj = (sel, attr) => `<div class="chips" role="group" aria-label="Objetivo">${OBJ.map(o => `<button class="chip" type="button" data-${attr}="${o.id}" aria-pressed="${o.id === sel}">${esc(o.n)}</button>`).join('')}</div>`;
 function vObjetivos() {
   return `<button class="back" type="button" data-close>← Volver</button><h1 style="margin:6px 0 4px">Objetivos</h1>
@@ -357,6 +384,16 @@ function vPanel() {
    <div class="list rpetabla">${[[10, '0', 'No podías hacer ni una más'], [9, '1', 'Te quedaba 1 repetición'], [8, '2', 'Te quedaban 2'], [7, '3', 'Te quedaban 3, la barra aún va rápida'], [6, '4 o más', 'Esfuerzo moderado, técnica cómoda']].map(([a, b, c]) => `<div class="item"><b class="rpev">${a}</b><span class="grow"><h3>RIR ${b}</h3><span class="small mut">${c}</span></span></div>`).join('')}</div>
    <p class="small mut" style="margin:10px 0 14px">Cada objetivo marca un RPE: entrenar cerca del fallo (RPE 8–9) da más estímulo pero también más fatiga. Escala de RIR de Zourdos y colaboradores (2016).</p>
    <button class="btn full" type="button" data-cerrarpanel>Cerrar</button></div>`;
+  if (p.tipo === 'porque' && p.que === 'volumen') {
+    return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
+   <div class="eyebrow">La ciencia detrás</div><h2 id="pt" style="margin:2px 0 12px">Volumen semanal</h2>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">El volumen se mide en <b>series efectivas por músculo y semana</b> (sin contar el calentamiento). Para hipertrofia hay una relación <b>dosis-respuesta</b>: el metaanálisis de <b>Schoenfeld, Ogborn y Krieger (2017)</b> encontró más crecimiento con más series semanales, con mejores resultados a partir de unas 10 por músculo.</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">La revisión sistemática de <b>Baz-Valle y col. (2022)</b> propone <b>12–20 series semanales por músculo</b> como recomendación estándar para hipertrofia en personas entrenadas: es la referencia de VYNT para ese objetivo.</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">Los metaanálisis de <b>Pelland y col. (2024)</b> muestran que el beneficio crece pero con <b>rendimientos decrecientes</b>, mucho más marcados en fuerza que en hipertrofia. Por eso las referencias de fuerza y potencia son más bajas: allí pesa más la intensidad que el número de series. Para salud se sigue al ACSM: 2–4 series por grupo muscular, 2–3 días por semana (4–12 series). En resistencia muscular la referencia es orientativa, porque hay menos estudios.</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">VYNT usa el <b>conteo fraccional</b> de Pelland: cada serie cuenta 1 para el músculo principal y 0,5 para los secundarios. Los tres músculos del pecho se suman como uno solo.</p>
+   <p class="small mut" style="margin:0 0 14px">Fuentes: Schoenfeld, Ogborn y Krieger (2017), J Sports Sci 35(11):1073-82 · Baz-Valle y col. (2022), J Hum Kinet 81:199-210 · Pelland y col. (2024), SportRxiv · ACSM (2009).</p>
+   <button class="btn full" type="button" data-cerrarpanel>Entendido</button></div>`;
+  }
   if (p.tipo === 'porque') {
     const prog = p.que === 'progresion';
     const cuerpo = prog ? `<p class="small" style="line-height:1.55;margin:0 0 10px">El músculo solo sigue adaptándose si el estímulo aumenta poco a poco: es el <b>principio de sobrecarga progresiva</b>. Si siempre levantas lo mismo, el cuerpo se acostumbra y el progreso se estanca.</p>
@@ -835,6 +872,7 @@ document.addEventListener('click', async ev => {
   if (d.logro) { st.logro = d.logro; render(); return; }
   if (d.cerrarpanel !== undefined) { st.panel = null; render(); return; }
   if (d.ayuda) { st.panel = { tipo: d.ayuda }; render(); return; }
+  if (d.objref) { st.objRef = +d.objref; render(); return; }
   if (d.porque) { st.panel = { tipo: 'porque', que: d.porque }; render(); return; }
   if (d.aplicaprog !== undefined) { const it = st.live.items[+d.aplicaprog]; it.sets.forEach(x => { if (x.tipo === 'E' && !x.done) x.w = it.prog.w; }); it.progAplicada = true; render(); return; }
   if (d.calent !== undefined) { if (anadirCalentamiento(st.live.items[+d.calent])) toast('Series de aproximación añadidas'); render(); return; }
@@ -847,7 +885,7 @@ document.addEventListener('click', async ev => {
   if (d.tab) { st.logro = null; st.panel = null; go(d.tab); return; }
   if (d.go) { go(d.go); return; }
   if (d.who) { st.who = d.who; st.mus = null; render(); return; }
-  if (d.m && b.closest('.tap')) { st.mus = st.mus === d.m ? null : d.m; render(); return; }
+  if (d.m && b.closest('.tap')) { if (st.tab === 'inicio' && !st.sheet) { st.musSem = st.musSem === d.m ? null : d.m; } else st.mus = st.mus === d.m ? null : d.m; render(); return; }
   if (d.mus !== undefined) { st.mus = null; render(); return; }
   if (d.ex) { st.prevSheet = st.sheet; st.sheet = 'ficha'; st.exn = d.ex; render(); $('scr').scrollTop = 0; return; }
   if (d.close !== undefined) { if (st.sheet === 'ficha' && st.prevSheet) { st.sheet = st.prevSheet; st.prevSheet = null; } else if (st.sheet === 'buscar' && bq.pick === 'plant') { st.sheet = 'crear'; bq.pick = null; } else { st.sheet = null; bq.pick = null; } render(); return; }

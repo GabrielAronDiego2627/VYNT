@@ -186,7 +186,9 @@
         "Series",
         "Descanso (s)",
         "RPE mín.",
-        "RPE máx."
+        "RPE máx.",
+        "Series semanales mín.",
+        "Series semanales máx."
       ],
       "clave": [
         "Id objetivo"
