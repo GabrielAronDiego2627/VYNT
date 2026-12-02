@@ -181,6 +181,12 @@ select.sel{min-height:40px;background:var(--s2);border:1px solid var(--ln2);padd
 @keyframes pulse{from{opacity:.25;transform:scaleX(.4)}}
 @media (prefers-reduced-motion:reduce){.load .marca{animation:none}.load .sl,.load .sv{transition:none}.load.abre{transition:background-color .3s}}
 .badge{display:inline-block;min-width:20px;padding:0 6px;background:var(--lima);color:var(--onl);font:700 12px/18px "Barlow Condensed",sans-serif;text-align:center;margin-left:4px}
+.onb{padding-bottom:96px}.onbbar{display:flex;gap:4px;margin:0 0 14px}.onbbar i{flex:1;height:4px;background:var(--s3)}.onbbar i.on{background:var(--lima)}
+.onbmarca{width:64px;height:64px;margin:18px 0 18px;background:var(--lima);color:var(--onl);display:flex;align-items:center;justify-content:center;font:800 40px/1 "Barlow Condensed",sans-serif;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.onbpuntos{list-style:none;margin:0;padding:0;counter-reset:p}.onbpuntos li{counter-increment:p;position:relative;padding:12px 12px 12px 52px;background:var(--s1);border-left:3px solid var(--lima);margin-bottom:8px}.onbpuntos li::before{content:counter(p);position:absolute;left:14px;top:12px;font:700 26px/1 "Barlow Condensed",sans-serif;color:var(--lima)}.onbpuntos b{display:block}.onbpuntos span{font-size:15px;color:var(--mut)}
+.onbpie{position:absolute;left:0;right:0;bottom:0;z-index:30;display:flex;gap:8px;padding:12px 20px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%);}.onbpie .grow{flex:1}.onbpie .btn[disabled]{opacity:.45}
+.onbops{display:grid;gap:8px}.onbop{display:block;text-align:left;background:var(--s1);border:1px solid var(--ln2);padding:12px 14px;color:var(--ink);font:inherit}.onbop b{display:block;font-size:17px}.onbop span{display:block;font-size:14px;color:var(--mut);margin:2px 0 4px;line-height:1.4}.onbop small{font-size:13px;color:var(--lima)}.onbop[aria-checked=true]{border-color:var(--lima);background:var(--s2);box-shadow:inset 3px 0 0 var(--lima)}
+.onbtest{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--ln)}.onbtest:last-child{border-bottom:0}.onbtest .grow{flex:1;min-width:0}.onbin{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 4px}.onbin label{display:block}.onbin .txt{width:100%;min-height:40px}
 </style></head>
 <body>
 <div class="phone" id="app">
@@ -188,5 +194,5 @@ select.sel{min-height:40px;background:var(--s2);border:1px solid var(--ln2);padd
   <div class="scr" id="scr" hidden></div>
   <nav class="tabs" id="tabs" aria-label="Secciones" hidden></nav>
 </div>
-<script type="module" src="app.js?v=15"></script>
+<script type="module" src="app.js?v=16"></script>
 </body></html>

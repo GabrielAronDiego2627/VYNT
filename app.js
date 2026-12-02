@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=15';
+import { FORMAS } from './formas.js?v=16';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -367,7 +367,7 @@ function vInicio() {
   const total = S.filter(s => s.u === YO).length;
   return `<div class="top"><div><div class="eyebrow">${esc(fdate(Date.now()))}</div><h1>Hola, ${esc(ME.nombre.split(' ')[0])}</h1></div>
    <div class="row">${rk(r.glob, 'Nivel ' + R[r.glob].n)}<button class="av" type="button" data-open="perfil" style="background:var(--lima);border:0" aria-label="Tu perfil">${esc(ME.nombre[0] || 'V')}</button></div></div>
-  ${!total ? `<section class="card cut" style="border-color:var(--verde)"><h2>Bienvenido a VYNT</h2><p class="small mut" style="margin:0 0 10px">Elige una rutina en Entrenar, marca tus series y al terminar verás tu cuerpo pintado y tus primeros rangos.</p></section>` : ''}
+  ${!total ? `<section class="card cut" style="border-color:var(--verde)"><h2>Bienvenido a VYNT</h2><p class="small mut" style="margin:0 0 10px">Elige una rutina en Entrenar, marca tus series y al terminar verás tu cuerpo pintado y tus primeros rangos. Si ya entrenas, haz el test de fuerza y empieza con tus rangos reales.</p><button class="btn full" type="button" data-onb>Guía de inicio y test de fuerza</button></section>` : ''}
   ${ME.genero && ME.peso_corporal_kg && ME.fecha_nacimiento ? '' : `<button type="button" class="card cut" data-open="perfil" style="display:block;width:100%;text-align:left;border-color:var(--oro);color:inherit;font:inherit"><h2 style="color:var(--oro)">Completa tu perfil</h2><p class="small mut" style="margin:0">Tus rangos se ajustan a tu sexo, tu peso corporal y tu edad. Te falta: ${[!ME.genero && 'género', !ME.peso_corporal_kg && 'peso', !ME.fecha_nacimiento && 'fecha de nacimiento'].filter(Boolean).join(', ')}. Toca aquí para añadirlo.</p></button>`}
   <div class="grid3" style="margin-bottom:12px"><div class="stat"><b>${ss.length}</b><span>sesiones · 7 días</span></div><div class="stat"><b>${(ss.reduce((a, s) => a + vol(s), 0) / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })}<small style="font-size:15px"> t</small></b><span>movidas · 7 días</span></div><div class="stat"><b>${recs.length}</b><span>récords · 14 días</span></div></div>
   <section class="card cut"><div class="row between"><h2>Tu semana</h2><span class="eyebrow">Series efectivas · 7 días</span></div>
@@ -407,7 +407,7 @@ function vRangos() {
 }
 
 /* OBJETIVOS DE ENTRENAMIENTO (ACSM 2009, NSCA) */
-const objDe = id => OBJID[id] || OBJ.find(o => o.n === 'Hipertrofia') || OBJ[0];
+const objDe = id => OBJID[id] || (YO && OBJID[lsGet('vynt_obj_' + YO)]) || OBJ.find(o => o.n === 'Hipertrofia') || OBJ[0];
 const repsObj = o => Math.round((o.rmin + o.rmax) / 2);
 const r25 = v => Math.round(v / 2.5) * 2.5;
 const rir = rpe => 10 - rpe;
@@ -476,6 +476,19 @@ function vPanel() {
    <p class="small" style="line-height:1.55;margin:0 0 10px">Los metaanálisis de <b>Pelland y col. (2024)</b> muestran que el beneficio crece pero con <b>rendimientos decrecientes</b>, mucho más marcados en fuerza que en hipertrofia. Por eso las referencias de fuerza y potencia son más bajas: allí pesa más la intensidad que el número de series. Para salud se sigue al ACSM: 2–4 series por grupo muscular, 2–3 días por semana (4–12 series). En resistencia muscular la referencia es orientativa, porque hay menos estudios.</p>
    <p class="small" style="line-height:1.55;margin:0 0 10px">VYNT usa el <b>conteo fraccional</b> de Pelland: cada serie cuenta 1 para el músculo principal y 0,5 para los secundarios. Los tres músculos del pecho se suman como uno solo.</p>
    <p class="small mut" style="margin:0 0 14px">Fuentes: Schoenfeld, Ogborn y Krieger (2017), J Sports Sci 35(11):1073-82 · Baz-Valle y col. (2022), J Hum Kinet 81:199-210 · Pelland y col. (2024), SportRxiv · ACSM (2009).</p>
+   <button class="btn full" type="button" data-cerrarpanel>Entendido</button></div>`;
+  }
+  if (p.tipo === 'porque' && (p.que === 'test' || p.que === 'frecuencia')) {
+    const t = p.que === 'test';
+    const cuerpo = t ? `<p class="small" style="line-height:1.55;margin:0 0 10px">Buscar tu máximo real (1RM) exige técnica muy consolidada, un calentamiento largo y alguien que te asista. Por eso la <b>NSCA</b> recomienda, en personas sin experiencia, <b>estimarlo a partir de una serie submáxima</b>.</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">VYNT usa la fórmula de <b>Epley</b> (1RM = peso × (1 + repeticiones / 30)), la misma que en el resto de la app. Las ecuaciones de estimación son fiables hasta unas <b>10 repeticiones</b>; con más, el error crece mucho (Reynolds, Gordon y Robergs, 2006). Por eso el test solo admite series de 1 a 10.</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">En las dominadas cuenta el lastre: si las haces sin peso, pon 0 kg.</p>`
+      : `<p class="small" style="line-height:1.55;margin:0 0 10px">El posicionamiento del <b>ACSM (2009)</b> sobre la progresión en el entrenamiento de fuerza recomienda:</p>
+   <ul class="small" style="line-height:1.55;margin:0 0 10px;padding-left:18px"><li><b>Principiantes</b>: 2–3 días por semana trabajando todo el cuerpo en cada sesión.</li><li><b>Intermedios</b>: 3 días de cuerpo completo o 4 días separando torso y pierna.</li><li><b>Avanzados</b>: 4–6 días con rutinas divididas por grupos musculares.</li></ul>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">Al dividir la rutina, cada músculo recibe más series por sesión y tiene más días para recuperarse, que es lo que necesita una persona entrenada para seguir progresando.</p>`;
+    return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
+   <div class="eyebrow">La ciencia detrás</div><h2 id="pt" style="margin:2px 0 12px">${t ? 'Estimar el 1RM' : 'Cuántos días entrenar'}</h2>${cuerpo}
+   <p class="small mut" style="margin:0 0 14px">Fuente: ${t ? 'Haff y Triplett (2016). Essentials of Strength Training and Conditioning, 4.ª ed. NSCA. · Reynolds, Gordon y Robergs (2006). J Strength Cond Res, 20(3), 584-592. · Epley (1985).' : 'ACSM (2009). Progression models in resistance training for healthy adults. Med Sci Sports Exerc, 41(3), 687-708.'}</p>
    <button class="btn full" type="button" data-cerrarpanel>Entendido</button></div>`;
   }
   if (p.tipo === 'porque') {
@@ -872,7 +885,110 @@ function vPerfil() {
    <a class="btn full" href="privacidad" target="_blank" rel="noopener" style="margin-bottom:8px;text-align:center">Ver la política de privacidad</a>
    <button class="btn full" type="button" data-exportar style="margin-bottom:8px">Descargar mis datos</button>
    <button class="btn ghost full" type="button" data-borrarcuenta style="color:var(--rojo)">Borrar mi cuenta</button></section>
+  <button class="btn ghost full" type="button" data-onb style="margin-bottom:8px">Ver la guía de inicio</button>
   <button class="btn full" type="button" data-salir>Cerrar sesión</button>`;
+}
+
+/* BIENVENIDA (onboarding): datos, objetivo, experiencia, test de fuerza opcional y rutina recomendada */
+const ONB_KEY = () => 'vynt_onb_' + YO, OBJ_KEY = () => 'vynt_obj_' + YO;
+const TEST_EJ = ['Press banca', 'Sentadilla', 'Peso muerto', 'Dominadas'];
+const EXPS = [
+  ['p', 'Empiezo ahora', 'Menos de 6 meses entrenando con pesas', 'Cuerpo completo, 2–3 días por semana'],
+  ['i', 'Intermedio', 'Entre 6 meses y 2 años', 'Torso y pierna, 3–4 días por semana'],
+  ['a', 'Avanzado', 'Más de 2 años de forma constante', 'Rutina dividida por grupos, 4–6 días por semana']];
+function recomendadas(oid, exp) { // ACSM (2009): frecuencia y organización según la experiencia
+  const o = objDe(oid).n;
+  const nombres = o === 'Salud y condición física' ? (exp === 'p' ? ['Iniciación en máquinas', 'Circuito salud'] : ['Circuito salud', 'Full body'])
+    : o === 'Potencia' ? ['Potencia explosiva', exp === 'a' ? 'Torso' : 'Full body']
+    : o === 'Resistencia muscular' ? ['Circuito salud', 'Core']
+    : exp === 'p' ? ['Full body', 'Iniciación en máquinas'] : exp === 'i' ? ['Torso', 'Pierna'] : ['Push', 'Pull', 'Pierna'];
+  return nombres.map(n => VYNT_PL.find(p => p.n === n)).filter(Boolean);
+}
+function debeVerBienvenida() { return !lsGet(ONB_KEY()) && !S.some(s => s.u === YO); }
+function abrirBienvenida() { st.onb = { paso: 0, obj: (lsGet(OBJ_KEY()) || objDe().id), exp: null, test: {}, mapa: ME.mapa_muscular || (ME.genero === 'Mujer' ? 'Mujer' : 'Hombre') }; }
+function cerrarBienvenida() { lsSet(ONB_KEY(), true); st.onb = null; st.tab = 'inicio'; render(); $('scr').scrollTop = 0; }
+function testFila(n) { // 1RM estimado y rango de una fila del test
+  const x = st.onb.test[n] || {}, e = EX[n]; if (!e) return null;
+  const w = +x.w, r = +x.r;
+  if (!(r >= 1 && r <= 10) || !(w > 0 || (corporal(e) && w >= 0 && x.w !== '' && x.w != null))) return null;
+  const v = e1(w, r), aj = ajustar(v, e, ME.genero, +ME.peso_corporal_kg || null, edadEn(ME.fecha_nacimiento, Date.now()));
+  return { v, o: rankOf(e, ME.genero, aj), txt: corporal(e) && !(w > 0) ? `${r} repeticiones con tu peso` : `1RM estimado <b style="color:var(--ink)">${kg(v)}</b>` };
+}
+function vOnb() {
+  const o = st.onb, pasos = 5, barra = `<div class="onbbar" aria-hidden="true">${Array.from({ length: pasos }, (_, i) => `<i${i < o.paso ? ' class="on"' : ''}></i>`).join('')}</div>`;
+  const pie = (sig, txt = 'Siguiente', extra = '') => `<div class="onbpie">${o.paso > 0 ? `<button class="btn" type="button" data-onbpaso="${o.paso - 1}">Atrás</button>` : ''}${extra}<button class="btn pri grow" type="button" ${sig}>${txt}</button></div>`;
+  if (o.paso === 0) return `<div class="onb">
+   <div class="onbmarca" aria-hidden="true">V</div>
+   <h1>Bienvenido a VYNT${ME.nombre ? ', ' + esc(ME.nombre.split(' ')[0]) : ''}</h1>
+   <p class="mut" style="margin:8px 0 18px">En un minuto dejamos la app preparada para ti.</p>
+   <ol class="onbpuntos">
+    <li><b>Registra tus series</b><span>Peso, repeticiones y esfuerzo. VYNT te propone la carga de cada día.</span></li>
+    <li><b>Sube de rango</b><span>Cada ejercicio y cada músculo tiene un rango, ajustado a tu sexo, tu peso y tu edad.</span></li>
+    <li><b>Compite con tus amigos</b><span>Mira sus sesiones, dales me gusta y compara vuestros rangos.</span></li></ol>
+   ${pie('data-onbpaso="1"', 'Empezar', `<button class="btn ghost" type="button" data-onbsaltar>Saltar</button>`)}</div>`;
+  if (o.paso === 1) return `<div class="onb">${barra}<div class="eyebrow">Paso 1 de 4</div><h1>Tus datos</h1>
+   <p class="small mut" style="margin:6px 0 14px">Los rangos se calculan para una persona de referencia y se ajustan a tu sexo, tu peso y tu edad. Así compites en igualdad con cualquiera. Solo tú ves tu peso y tu fecha de nacimiento.</p>
+   <form id="fonb" class="card cut" novalidate>
+    <label class="fld"><span class="eyebrow">Género</span><select class="sel" name="genero" style="width:100%;min-height:44px">${['', 'Hombre', 'Mujer', 'Otro'].map(g => `<option value="${g}" ${(ME.genero || '') === g ? 'selected' : ''}>${g || 'Sin indicar'}</option>`).join('')}</select></label>
+    <div class="grid2"><label class="fld"><span class="eyebrow">Peso corporal (kg)</span><input class="txt" name="peso" type="number" min="20" max="300" step="0.1" inputmode="decimal" value="${ME.peso_corporal_kg ?? ''}"></label>
+    <label class="fld"><span class="eyebrow">Nacimiento</span><input class="txt" name="nac" type="date" value="${ME.fecha_nacimiento ?? ''}"></label></div>
+    <div class="fld"><span class="eyebrow">Mapa muscular</span><div class="seg" role="group" aria-label="Mapa muscular" style="margin:0">${['Hombre', 'Mujer'].map(v => `<button type="button" data-onbmapa="${v}" aria-pressed="${o.mapa === v}">${v}</button>`).join('')}</div></div>
+    <div style="max-width:200px;margin:0 auto">${body(() => '#18501A', { mapa: o.mapa, label: 'Vista previa del mapa' })}</div>
+    <p class="msg" id="omsg"></p></form>
+   ${pie('data-onbdatos')}</div>`;
+  if (o.paso === 2) return `<div class="onb">${barra}<div class="eyebrow">Paso 2 de 4</div><h1>¿Qué buscas?</h1>
+   <p class="small mut" style="margin:6px 0 14px">Elige tu objetivo principal. Define las repeticiones, la carga y los descansos que te propondrá VYNT, y lo puedes cambiar en cada sesión.</p>
+   <div class="onbops" role="radiogroup" aria-label="Objetivo">${OBJ.map(x => `<button type="button" role="radio" class="onbop" data-onbobj="${x.id}" aria-checked="${x.id === o.obj}"><b>${esc(x.n)}</b><span>${esc(x.d)}</span><small>${x.rmin}–${x.rmax} reps · ${Math.round(x.pmin)}–${Math.round(x.pmax)} % 1RM · ${x.desc} s</small></button>`).join('')}</div>
+   ${pie('data-onbpaso="3"')}</div>`;
+  if (o.paso === 3) return `<div class="onb">${barra}<div class="eyebrow">Paso 3 de 4</div><h1>Tu experiencia</h1>
+   <p class="small mut" style="margin:6px 0 14px">Con ella te recomendamos cuántos días entrenar y cómo repartir los músculos, según el ACSM.</p>
+   <div class="onbops" role="radiogroup" aria-label="Experiencia">${EXPS.map(([k, t, d, f]) => `<button type="button" role="radio" class="onbop" data-onbexp="${k}" aria-checked="${o.exp === k}"><b>${t}</b><span>${d}</span><small>${f}</small></button>`).join('')}</div>
+   ${pie(o.exp ? 'data-onbpaso="4"' : 'disabled')}</div>`;
+  if (o.paso === 4) {
+    const filas = TEST_EJ.filter(n => EX[n]).map(n => {
+      const x = o.test[n] || {}, t = testFila(n), c = corporal(EX[n]);
+      return `<div class="onbtest">${mini(n)}<div class="grow"><b>${esc(n)}</b>
+       <div class="onbin"><label><span class="eyebrow">${c ? 'Lastre (kg)' : 'Peso (kg)'}</span><input class="txt" type="number" inputmode="decimal" min="0" max="500" step="0.5" data-onbw="${esc(n)}" value="${esc(x.w ?? '')}" placeholder="${c ? '0' : '—'}"></label>
+       <label><span class="eyebrow">Reps</span><input class="txt" type="number" inputmode="numeric" min="1" max="10" step="1" data-onbr="${esc(n)}" value="${esc(x.r ?? '')}" placeholder="1–10"></label></div>
+       <span class="small mut" data-onbres="${esc(n)}">${t ? `${t.txt} ${rk(t.o)}` : ''}</span></div></div>`;
+    }).join('');
+    const hay = TEST_EJ.some(n => testFila(n));
+    return `<div class="onb">${barra}<div class="eyebrow">Paso 4 de 4 · opcional</div><h1>Test de fuerza</h1>
+   <p class="small mut" style="margin:6px 0 10px">Si ya entrenas, apunta una serie que hayas hecho en las últimas 4 semanas, con buena técnica y <b>entre 1 y 10 repeticiones</b>. VYNT estima tu 1RM y empiezas con tus rangos reales. Rellena solo los que conozcas.</p>
+   ${o.exp === 'p' ? '<div class="sugbox baja"><p class="small" style="margin:0">Si estás empezando, mejor sáltalo: tus rangos saldrán de tus primeras sesiones, sin buscar tu máximo.</p></div>' : ''}
+   <button class="ayuda" type="button" data-porque="test" style="margin-bottom:10px">¿Por qué no hay que hacer un 1RM real?</button>
+   <div class="card cut">${filas}</div><p class="msg" id="omsg"></p>
+   ${pie(hay ? 'data-onbtest' : 'data-onbpaso="5"', hay ? 'Guardar y ver mis rangos' : 'Saltar este paso')}</div>`;
+  }
+  const recs = recomendadas(o.obj, o.exp), ob = objDe(o.obj), ex = EXPS.find(e => e[0] === o.exp) || EXPS[0];
+  const r = ranks(YO), hechos = TEST_EJ.filter(n => r.ex[n]);
+  return `<div class="onb">${barra}<div class="eyebrow">Todo listo</div><h1>Tu punto de partida</h1>
+   ${hechos.length ? `<div style="max-width:230px;margin:10px auto 4px">${body(m => r.mus[m] > 0 || Object.keys(r.ex).some(n => EX[n].p === m) ? R[r.mus[m]].c : '#18221B', { label: 'Tus rangos por músculo' })}</div>
+   <div class="list">${hechos.map(n => `<div class="item">${mini(n)}<span class="grow"><h3>${esc(n)}</h3><span class="small mut">${corporal(EX[n]) && !(r.ex[n].v > 0) ? 'Con tu peso corporal' : `1RM estimado ${kg(r.ex[n].v)}`}${r.ex[n].next ? ` · ${kg(r.ex[n].next)} más para subir` : ''}</span></span>${rk(r.ex[n].o)}</div>`).join('')}</div>
+   <p class="small mut" style="margin:8px 0 14px">Repite el test cada 4–6 semanas con la plantilla “Test de fuerza inicial” para ver cuánto has mejorado.</p>`
+      : `<p class="small mut" style="margin:6px 0 14px">Tus rangos aparecerán al terminar tu primera sesión.</p>`}
+   <section class="card cut"><div class="eyebrow">Te recomendamos</div><h2 style="margin:2px 0 4px">${esc(ex[3])}</h2>
+   <p class="small mut" style="margin:0 0 10px">Objetivo: <b style="color:var(--ink)">${esc(ob.n)}</b> · ${ob.s} series de ${ob.rmin}–${ob.rmax} repeticiones con ${ob.desc} s de descanso. <button class="ayuda" type="button" data-porque="frecuencia">¿Por qué?</button></p>
+   <div class="list">${recs.map(p => `<button class="item" type="button" data-onbempezar="${p.id}"><span class="grow"><h3>${esc(p.n)}</h3><span class="small mut">${p.e.length} ejercicios · ${esc(p.e.slice(0, 3).map(x => x.n).join(', '))}…</span></span><b style="color:var(--lima)">Empezar ›</b></button>`).join('')}</div></section>
+   <button class="btn full" type="button" data-onbfin>Ir al inicio</button></div>`;
+}
+async function guardarTest(btn) {
+  const filas = TEST_EJ.map(n => [n, testFila(n), st.onb.test[n]]).filter(x => x[1]);
+  if (!filas.length) return;
+  btn.disabled = true; btn.textContent = 'Guardando…';
+  try {
+    const t0 = new Date(), oid = st.onb.obj, nombre = 'Test de fuerza inicial';
+    const pl = ok(await sb.from('plantilla').insert({ nombre, id_usuario: YO, id_objetivo: oid }).select('id_plantilla').single()).id_plantilla;
+    ok(await sb.from('incluye').insert(filas.map(([n, , x], i) => ({ id_plantilla: pl, id_ejercicio: EX[n].id, orden: i + 1, series_objetivo: 1, repeticiones_objetivo: +x.r, descanso_seg: 180 }))));
+    const series = filas.map(([n, , x]) => ({ ex: n, w: +x.w || 0, r: +x.r, tipo: 'E', rpe: null }));
+    const ses = { n: nombre, t: t0.getTime(), dur: 0, series, likes: new Set(), u: YO, bw: +ME.peso_corporal_kg || null, obj: oid };
+    const row = ok(await sb.from('sesion').insert({ nombre, fecha: ymd(t0), hora_inicio: hms(t0), duracion_min: 1, volumen_total_kg: Math.round(vol(ses) * 10) / 10, peso_corporal_kg: +ME.peso_corporal_kg || null, id_objetivo: oid, id_usuario: YO, id_plantilla: pl }).select('id_sesion').single());
+    const ins = await sb.from('serie').insert(series.map(x => ({ id_sesion: row.id_sesion, id_ejercicio: EX[x.ex].id, numero_serie: 1, peso_kg: x.w, repeticiones: x.r, tipo: 'Efectiva', rpe: null })));
+    if (ins.error) { await sb.from('sesion').delete().eq('id_sesion', row.id_sesion); throw ins.error; }
+    ses.id = row.id_sesion; ses.pl = pl; S.push(ses);
+    await recargarPlantillas(); await guardarLogros();
+    lsSet(ONB_KEY(), true); st.onb.paso = 5; render(); $('scr').scrollTop = 0;
+  } catch (e) { console.error(e); btn.disabled = false; btn.textContent = 'Guardar y ver mis rangos'; $('omsg').className = 'msg e'; $('omsg').textContent = 'No se pudo guardar. Revisa la conexión e inténtalo otra vez.'; }
 }
 
 /* ACCESO (registro / inicio de sesión) */
@@ -972,6 +1088,7 @@ function render() {
   if (!YO || !ME) return;
   $('scr').hidden = false; $('tabs').hidden = false; $('scr').style.paddingBottom = '';
   nav();
+  if (st.onb) { $('tabs').hidden = true; $('scr').innerHTML = vOnb(); document.querySelectorAll('.rest,.celeb,.livebar').forEach(x => x.remove()); document.querySelectorAll('.velo,.hoja').forEach(x => x.remove()); if (st.panel) { $('app').insertAdjacentHTML('beforeend', vPanel()); const h = $('hoja'); if (h) swipeCerrar(h); } return; }
   let h;
   if (st.sheet) h = { ficha: () => vFicha(st.exn), buscar: vBuscar, crear: vCrear, perfil: vPerfil, objetivos: vObjetivos }[st.sheet]();
   else if (st.live && (st.tab === 'entrenar' || st.liveFocus)) h = vLive();
@@ -1030,9 +1147,30 @@ document.addEventListener('click', async ev => {
   if (d.salirtodo !== undefined) { await sb.auth.signOut({ scope: 'global' }); return; }
   if (d.aceptoconsent !== undefined) {
     const f = new Date().toISOString(); const { error } = await sb.from('usuario').update({ fecha_consentimiento: f }).eq('id_usuario', YO);
-    if (error) { toast('No se pudo guardar. Inténtalo otra vez.'); return; } ME.fecha_consentimiento = f; st.panel = null; render(); return;
+    if (error) { toast('No se pudo guardar. Inténtalo otra vez.'); return; } ME.fecha_consentimiento = f; st.panel = null; if (debeVerBienvenida() && !st.live) abrirBienvenida(); render(); return;
   }
   if (d.noconsent !== undefined) { st.panel = null; await sb.auth.signOut(); return; }
+  if (d.onb !== undefined) { abrirBienvenida(); st.sheet = null; render(); $('scr').scrollTop = 0; return; }
+  if (st.onb) {
+    if (d.onbsaltar !== undefined || d.onbfin !== undefined) { cerrarBienvenida(); return; }
+    if (d.onbpaso) { st.onb.paso = +d.onbpaso; render(); $('scr').scrollTop = 0; return; }
+    if (d.onbmapa) { const f = $('fonb'); const k = f ? Object.fromEntries(new FormData(f)) : null; st.onb.mapa = d.onbmapa; render(); if (k) { const n = $('fonb'); n.genero.value = k.genero; n.peso.value = k.peso; n.nac.value = k.nac; } return; }
+    if (d.onbobj) { st.onb.obj = +d.onbobj; lsSet(OBJ_KEY(), st.onb.obj); render(); return; }
+    if (d.onbexp) { st.onb.exp = d.onbexp; render(); return; }
+    if (d.onbtest !== undefined) { guardarTest(b); return; }
+    if (d.onbempezar) { const p = VYNT_PL.find(x => x.id === +d.onbempezar); const oid = st.onb.obj; cerrarBienvenida(); st.tab = 'entrenar'; st.panel = { tipo: 'empezar', p, o: oid }; render(); return; }
+    if (d.onbdatos !== undefined) {
+      const f = $('fonb'), fd = new FormData(f), g = k => String(fd.get(k) || '').trim(), msg = $('omsg');
+      const peso = g('peso') ? +g('peso') : null;
+      if (peso != null && !(peso >= 20 && peso <= 300)) { msg.className = 'msg e'; msg.textContent = 'Escribe un peso entre 20 y 300 kg.'; return; }
+      const nac = g('nac') || null, ed = nac ? edadEn(nac, Date.now()) : null;
+      if (nac && !(ed >= 14 && ed <= 100)) { msg.className = 'msg e'; msg.textContent = 'Revisa la fecha de nacimiento.'; return; }
+      const upd = { genero: g('genero') || null, peso_corporal_kg: peso, fecha_nacimiento: nac, mapa_muscular: st.onb.mapa };
+      b.disabled = true; const { error } = await sb.from('usuario').update(upd).eq('id_usuario', YO); b.disabled = false;
+      if (error) { msg.className = 'msg e'; msg.textContent = 'No se pudo guardar. Inténtalo otra vez.'; return; }
+      Object.assign(ME, upd); UID[YO].g = ME.genero; UID[YO].mapa = ME.mapa_muscular; st.onb.paso = 2; render(); $('scr').scrollTop = 0; return;
+    }
+  }
   if (d.ayuda) { st.panel = { tipo: d.ayuda }; render(); return; }
   if (d.objref) { st.objRef = +d.objref; render(); return; }
   if (d.porque) { st.panel = { tipo: 'porque', que: d.porque }; render(); return; }
@@ -1106,6 +1244,14 @@ document.addEventListener('click', async ev => {
   if (d.salir !== undefined) { await sb.auth.signOut(); return; }
 });
 document.addEventListener('input', ev => {
+  const od = ev.target.dataset || {};
+  if (st.onb && (od.onbw || od.onbr)) {
+    const n = od.onbw || od.onbr, x = st.onb.test[n] ||= {}; if (od.onbw) x.w = ev.target.value; else x.r = ev.target.value;
+    const t = testFila(n), el = document.querySelector(`[data-onbres="${CSS.escape(n)}"]`); if (el) el.innerHTML = t ? `${t.txt} ${rk(t.o)}` : (x.r && (+x.r > 10 || +x.r < 1) ? '<span style="color:var(--oro)">Usa una serie de 1 a 10 repeticiones.</span>' : '');
+    const hay = TEST_EJ.some(k => testFila(k)), btn = document.querySelector('.onbpie .btn.pri');
+    if (btn) { btn.textContent = hay ? 'Guardar y ver mis rangos' : 'Saltar este paso'; if (hay) { btn.removeAttribute('data-onbpaso'); btn.setAttribute('data-onbtest', ''); } else { btn.removeAttribute('data-onbtest'); btn.setAttribute('data-onbpaso', '5'); } }
+    return;
+  }
   const t = ev.target, d = t.dataset;
   if (t.id === 'q') { bq.q = t.value; renderKeep('q'); return; }
   if (t.name === 'pass' && t.closest('form')?.querySelector('.fuerza')) { pintarFuerza(t); return; }
@@ -1154,6 +1300,7 @@ async function boot(user) {
     await cargarUsuario(); ultimaCarga = Date.now();
     const l = lsGet(LIVE_KEY()); if (l && l.items) st.live = l;
     if (!ME.fecha_consentimiento) st.panel = { tipo: 'consentimiento' };
+    else if (debeVerBienvenida() && !st.live) abrirBienvenida();
     render(); quitarSplash();
     guardarLogros().then(nl => { if (nl.length) render(); });
   } catch (e) {
