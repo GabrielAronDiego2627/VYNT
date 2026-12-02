@@ -9,7 +9,10 @@
         "Fecha de nacimiento",
         "Género",
         "Peso corporal (kg)",
-        "Mapa muscular"
+        "Mapa muscular",
+        "Progresión auto.",
+        "Calentamiento auto.",
+        "Ver sugerencias"
       ],
       "clave": [
         "Id usuario"

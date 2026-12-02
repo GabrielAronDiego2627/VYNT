@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=10';
+import { FORMAS } from './formas.js?v=11';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -357,6 +357,19 @@ function vPanel() {
    <div class="list rpetabla">${[[10, '0', 'No podías hacer ni una más'], [9, '1', 'Te quedaba 1 repetición'], [8, '2', 'Te quedaban 2'], [7, '3', 'Te quedaban 3, la barra aún va rápida'], [6, '4 o más', 'Esfuerzo moderado, técnica cómoda']].map(([a, b, c]) => `<div class="item"><b class="rpev">${a}</b><span class="grow"><h3>RIR ${b}</h3><span class="small mut">${c}</span></span></div>`).join('')}</div>
    <p class="small mut" style="margin:10px 0 14px">Cada objetivo marca un RPE: entrenar cerca del fallo (RPE 8–9) da más estímulo pero también más fatiga. Escala de RIR de Zourdos y colaboradores (2016).</p>
    <button class="btn full" type="button" data-cerrarpanel>Cerrar</button></div>`;
+  if (p.tipo === 'porque') {
+    const prog = p.que === 'progresion';
+    const cuerpo = prog ? `<p class="small" style="line-height:1.55;margin:0 0 10px">El músculo solo sigue adaptándose si el estímulo aumenta poco a poco: es el <b>principio de sobrecarga progresiva</b>. Si siempre levantas lo mismo, el cuerpo se acostumbra y el progreso se estanca.</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">El <b>American College of Sports Medicine</b> (posicionamiento de 2009) recomienda subir la carga entre un <b>2 y un 10 %</b> cuando eres capaz de hacer 1 o 2 repeticiones más de las que buscas.</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">VYNT usa la <b>doble progresión</b>: primero sumas repeticiones con el mismo peso y, cuando llegas al tope del rango de tu objetivo sin pasarte del RPE, sube el peso (+2,5 % en general y +5 % en ejercicios compuestos de pierna, que admiten saltos mayores). Si no llegas al mínimo con un esfuerzo máximo, te propone bajar un 5 % para consolidar la técnica.</p>`
+      : `<p class="small" style="line-height:1.55;margin:0 0 10px">Una revisión sistemática con metaanálisis de <b>Fradkin, Zazryn y Smoliga (2010)</b>, con 32 estudios de alta calidad, encontró que el calentamiento mejoró el rendimiento en el <b>79 %</b> de los criterios analizados, y casi no hay pruebas de que sea perjudicial.</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">¿Por qué funciona? Sube la temperatura del músculo, baja la resistencia viscosa de músculos y articulaciones, acelera la conducción nerviosa y la llegada de oxígeno.</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">Las <b>series de aproximación</b> son un calentamiento específico: repites el mismo gesto con cargas crecientes (40 %, 60 % y 80 % de tu peso de trabajo) y pocas repeticiones, para preparar el sistema nervioso y ensayar la técnica sin acumular fatiga. Van marcadas como CAL, así que no cuentan para récords ni rangos.</p>`;
+    return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
+   <div class="eyebrow">La ciencia detrás</div><h2 id="pt" style="margin:2px 0 12px">${prog ? 'Progresión de cargas' : 'Calentamiento'}</h2>${cuerpo}
+   <p class="small mut" style="margin:0 0 14px">Fuente: ${prog ? 'ACSM (2009). Progression models in resistance training for healthy adults. Med Sci Sports Exerc, 41(3), 687-708.' : 'Fradkin, Zazryn y Smoliga (2010). Effects of warming-up on physical performance: a systematic review with meta-analysis. J Strength Cond Res, 24(1), 140-148.'}</p>
+   <button class="btn full" type="button" data-cerrarpanel>Entendido</button></div>`;
+  }
   if (p.tipo === 'empezar') {
     const o = objDe(p.o), pl = p.p, mismo = pl && pl.o === o.id;
     const ej = pl ? pl.e.slice(0, 3).map(x => { const sg = sugerido(x.n, o); return sg ? `<li>${esc(x.n)}: <b>${kg(sg.w)}</b> <span class="mut">(${sg.pct} % de tu 1RM)</span></li>` : ''; }).filter(Boolean) : [];
@@ -461,18 +474,49 @@ async function guardarPlantilla() {
 /* SESIÓN EN DIRECTO */
 const LIVE_KEY = () => 'vynt-sesion-' + YO;
 function guardarLive() { lsSet(LIVE_KEY(), st.live); }
+// Progresión (doble progresión, ACSM 2009: subir un 2-10 % cuando se superan las repeticiones objetivo)
+const rInc = (w, v) => w < 20 ? Math.round(v * 2) / 2 : r25(v);
+function progresion(n, o, prev) {
+  const e = EX[n]; if (!e || !prev) return null;
+  const ps = prev.series.filter(x => x.ex === n && x.tipo === 'E'); if (!ps.length) return null;
+  if (prev.obj && o && prev.obj !== o.id) return null; // con otro objetivo manda el % del 1RM
+  const wt = Math.max(...ps.map(x => x.w)), top = ps.filter(x => x.w === wt);
+  const rpes = top.map(x => +x.rpe).filter(Boolean), rpe = rpes.length ? rpes.reduce((a, b) => a + b, 0) / rpes.length : null;
+  const resumen = `${top.length}×${top.map(x => x.r).join('/')} con ${corporal(e) ? (wt ? kg(wt) + ' de lastre' : 'tu peso') : kg(wt)}${rpe ? ` (RPE ${Math.round(rpe * 10) / 10})` : ''}`;
+  const pierna = M2G[e.p] === 'Piernas' && e.t === 'Compuesto';
+  if (top.every(x => x.r >= o.rmax) && (rpe == null || rpe <= o.rpemax)) {
+    const pct = pierna ? 0.05 : 0.025;
+    let w = rInc(wt, wt + Math.max(wt * pct, wt < 20 ? 1 : 2.5)); if (w <= wt) w = wt + (wt < 20 ? 1 : 2.5);
+    return { tipo: 'sube', w, txt: `Última vez: ${resumen}. Llegaste al tope de ${o.rmax} repeticiones → sube a ${kg(w)} (+${Math.round((w - wt) / (wt || 1) * 100)} %).` };
+  }
+  if (top.some(x => x.r < o.rmin) && (rpe == null || rpe >= 9.5) && wt > 0) {
+    const w = rInc(wt, wt * 0.95);
+    return { tipo: 'baja', w, txt: `Última vez: ${resumen}. No llegaste al mínimo de ${o.rmin} repeticiones → baja a ${kg(w)} y consolida la técnica.` };
+  }
+  return { tipo: 'mantén', w: wt, txt: `Última vez: ${resumen}. Mantén ${corporal(e) && !wt ? 'el ejercicio' : kg(wt)} y suma una repetición por serie hasta llegar a ${o.rmax}.` };
+}
+function seriesCalentamiento(e, w) { // series de aproximación sobre el peso de trabajo
+  if (!e || corporal(e) || !(w >= 20)) return null;
+  const pasos = w >= 60 ? [[0.4, 8], [0.6, 5], [0.8, 3]] : [[0.5, 8], [0.75, 4]];
+  return pasos.map(([p, r]) => ({ w: Math.max(0, r25(w * p)), r, tipo: 'C', rpe: '', done: false }));
+}
 function itemDe(n, s, r, d, o) {
   const mk = marks(YO);
   const prev = [...S].reverse().find(x => x.u === YO && x.series.some(y => y.ex === n && y.tipo === 'E'));
   const ps = prev ? prev.series.filter(x => x.ex === n && x.tipo === 'E') : []; const last = ps[ps.length - 1];
-  const sg = o ? sugerido(n, o) : null;
-  return { n, d, sets: Array.from({ length: s }, () => ({ w: sg ? sg.w : last ? last.w : 0, r, tipo: 'E', rpe: '', done: false })), prev: last ? `${kg(last.w)} × ${last.r}` : '—', best: mk[n] ? mk[n].v : 0, sug: sg };
+  const sg = o ? sugerido(n, o) : null, pr = o ? progresion(n, o, prev) : null;
+  const otroObj = prev && o && prev.obj && prev.obj !== o.id;
+  const w0 = ME.progresion_automatica && pr ? pr.w : last && !otroObj ? last.w : sg ? sg.w : last ? last.w : 0;
+  return { n, d, sets: Array.from({ length: s }, () => ({ w: w0, r, tipo: 'E', rpe: '', done: false })), prev: last ? `${kg(last.w)} × ${last.r}` : '—', best: mk[n] ? mk[n].v : 0, sug: sg, prog: pr, progAplicada: !!(ME.progresion_automatica && pr) };
 }
+function primerosDeGrupo(items) { const vistos = new Set(), r = new Set(); items.forEach((it, i) => { const g = M2G[EX[it.n]?.p]; if (g && !vistos.has(g)) { vistos.add(g); r.add(i); } }); return r; }
+function anadirCalentamiento(it) { const w = (it.sets.find(x => x.tipo === 'E') || {}).w; const c = seriesCalentamiento(EX[it.n], +w); if (!c) return false; it.sets = [...c, ...it.sets]; it.cal = true; return true; }
 function startLive(p, oid) {
   if (st.live) { st.pendingStart = p; if (!confirmarDescartar()) return; st.pendingStart = undefined; }
   const o = objDe(oid ?? (p && p.o)), mismo = p && p.o === o.id;
   st.panel = null;
   st.live = { n: p ? p.n : 'Sesión libre', pl: p ? p.id : null, obj: o.id, t0: Date.now(), items: p ? p.e.map(it => mismo ? itemDe(it.n, it.s, it.r, it.d, o) : itemDe(it.n, o.s, repsObj(o), o.desc, o)) : [] };
+  if (ME.calentamiento_automatico) { const pg = primerosDeGrupo(st.live.items); st.live.items.forEach((it, i) => { if (pg.has(i)) anadirCalentamiento(it); }); }
   st.sheet = null; guardarLive(); render(); $('scr').scrollTop = 0;
 }
 function confirmarDescartar() {
@@ -482,12 +526,14 @@ function confirmarDescartar() {
 }
 function vLive() {
   const L = st.live; const el = Math.floor((Date.now() - L.t0) / 60000);
-  const o = objDe(L.obj);
+  const o = objDe(L.obj), ver = ME.mostrar_sugerencias !== false, pg = primerosDeGrupo(L.items);
   return `<div class="top"><div><div class="eyebrow">En curso · ${el} min · ${esc(o.n)}</div><h1>${esc(L.n)}</h1></div><button class="btn pri sm" type="button" data-finish ${st.busy ? 'disabled' : ''}>${st.busy ? 'Guardando…' : 'Terminar'}</button></div>
   ${L.items.length ? '' : '<div class="empty" style="margin-bottom:12px">Añade el primer ejercicio para empezar.</div>'}
   ${L.items.map((it, i) => `<section class="card cut"><div class="row between"><button class="back" type="button" data-ex="${esc(it.n)}" style="color:var(--ink);font-size:17px">${esc(it.n)} ›</button><button class="btn sm ghost" type="button" data-rmit="${i}" aria-label="Quitar ${esc(it.n)}">✕</button></div>
    <p class="small mut" style="margin:0 0 2px">Objetivo: ${o.rmin}–${o.rmax} reps · RPE ${o.rpemin}–${o.rpemax} · Descanso ${it.d}s</p>
-   <p class="small mut" style="margin:0 0 8px">${it.sug ? `Sugerido: <b style="color:var(--lima)">${kg(it.sug.w)}</b> (${it.sug.pct} % de tu 1RM) · ` : ''}Anterior: ${esc(it.prev)}${it.best ? ` · Récord ${kg(it.best)}` : ''}</p>
+   <p class="small mut" style="margin:0 0 8px">${it.sug && !it.prog ? `Sugerido: <b style="color:var(--lima)">${kg(it.sug.w)}</b> (${it.sug.pct} % de tu 1RM) · ` : ''}Anterior: ${esc(it.prev)}${it.best ? ` · Récord ${kg(it.best)}` : ''}</p>
+   ${ver && it.prog ? `<div class="sugbox ${it.prog.tipo}"><p>${it.prog.tipo === 'sube' ? '📈' : it.prog.tipo === 'baja' ? '↘' : '➡'} ${esc(it.prog.txt)}</p><div class="row">${it.prog.w !== +(it.sets.find(x => x.tipo === 'E') || {}).w && !it.progAplicada ? `<button class="btn sm pri" type="button" data-aplicaprog="${i}">Aplicar ${kg(it.prog.w)}</button>` : it.progAplicada ? '<span class="small" style="color:var(--lima)">✓ Aplicada</span>' : ''}<button class="ayuda" type="button" data-porque="progresion">¿Por qué?</button></div></div>` : ''}
+   ${ver && pg.has(i) && !it.cal && seriesCalentamiento(EX[it.n], +(it.sets.find(x => x.tipo === 'E') || {}).w) ? `<div class="sugbox"><p>🔥 Primer ejercicio de ${esc(M2G[EX[it.n].p].toLowerCase())}: añade series de aproximación antes de las efectivas.</p><div class="row"><button class="btn sm" type="button" data-calent="${i}">+ Calentamiento</button><button class="ayuda" type="button" data-porque="calentamiento">¿Por qué?</button></div></div>` : ''}
    <div class="setrow sethead"><span>#</span><span>Tipo</span><span>Kg</span><span>Reps</span><span><button class="ayuda" type="button" data-ayuda="rpe" aria-label="Qué es el RPE">RPE ?</button></span><span></span><span></span></div>
    ${it.sets.map((s, j) => `<div class="setrow${s.done ? ' done' : ''}"><b>${j + 1}</b>
     <button class="tipo${s.tipo === 'C' ? ' c' : ''}" type="button" data-tipo="${i}:${j}" aria-label="Tipo de serie: ${s.tipo === 'C' ? 'calentamiento' : 'efectiva'}">${s.tipo === 'C' ? 'CAL' : 'EFE'}</button>
@@ -652,6 +698,10 @@ function vPerfil() {
    <label class="fld"><span class="eyebrow">Género</span><select class="sel" name="genero" style="width:100%;min-height:44px">${['', 'Hombre', 'Mujer', 'Otro'].map(g => `<option value="${g}" ${ME.genero === g || (!ME.genero && !g) ? 'selected' : ''}>${g || 'Sin indicar'}</option>`).join('')}</select></label>
    <div class="fld"><span class="eyebrow">Mapa muscular</span><div class="seg" role="group" aria-label="Mapa muscular" style="margin:0">${['Hombre', 'Mujer'].map(v => `<button type="button" data-mapa="${v}" aria-pressed="${(st.mapaDraft || ME.mapa_muscular) === v}">${v}</button>`).join('')}</div></div>
    <div style="max-width:260px;margin:0 auto 12px">${body(() => '#18501A', { mapa: st.mapaDraft || ME.mapa_muscular, label: 'Vista previa del mapa' })}</div>
+   <div class="fld"><span class="eyebrow">Modo entrenador</span>
+    <label class="interr"><input type="checkbox" name="sug" ${ME.mostrar_sugerencias !== false ? 'checked' : ''}><span>Mostrar sugerencias de progresión y calentamiento</span></label>
+    <label class="interr"><input type="checkbox" name="pauto" ${ME.progresion_automatica ? 'checked' : ''}><span>Aplicar la progresión automáticamente</span></label>
+    <label class="interr"><input type="checkbox" name="cauto" ${ME.calentamiento_automatico ? 'checked' : ''}><span>Añadir el calentamiento automáticamente</span></label></div>
    <div class="grid2"><label class="fld"><span class="eyebrow">Peso corporal (kg)</span><input class="txt" name="peso" type="number" min="20" max="300" step="0.1" inputmode="decimal" value="${ME.peso_corporal_kg ?? ''}"></label>
    <label class="fld"><span class="eyebrow">Nacimiento</span><input class="txt" name="nac" type="date" value="${ME.fecha_nacimiento ?? ''}"></label></div>
    <p class="small mut" style="margin:0 0 10px">Tus rangos se ajustan a tu sexo, tu peso corporal y tu edad. Cada sesión guarda el peso que tenías ese día, así que actualiza tu peso cuando cambie. "Otro" y "Sin indicar" usan la tabla de hombre.</p>
@@ -785,6 +835,9 @@ document.addEventListener('click', async ev => {
   if (d.logro) { st.logro = d.logro; render(); return; }
   if (d.cerrarpanel !== undefined) { st.panel = null; render(); return; }
   if (d.ayuda) { st.panel = { tipo: d.ayuda }; render(); return; }
+  if (d.porque) { st.panel = { tipo: 'porque', que: d.porque }; render(); return; }
+  if (d.aplicaprog !== undefined) { const it = st.live.items[+d.aplicaprog]; it.sets.forEach(x => { if (x.tipo === 'E' && !x.done) x.w = it.prog.w; }); it.progAplicada = true; render(); return; }
+  if (d.calent !== undefined) { if (anadirCalentamiento(st.live.items[+d.calent])) toast('Series de aproximación añadidas'); render(); return; }
   if (d.pobj) { st.panel.o = +d.pobj; render(); return; }
   if (d.empezar !== undefined) { const p = st.panel; startLive(p.p, p.o); return; }
   if (d.dobj) { draft.n = $('pn').value; draft.o = +d.dobj; render(); return; }
@@ -801,7 +854,7 @@ document.addEventListener('click', async ev => {
   if (d.seg) { st.seg = d.seg; render(); return; }
   if (d.open === 'buscar') { bq.pick = null; st.prevSheet = null; st.sheet = 'buscar'; render(); return; }
   if (d.open === 'perfil') { st.mapaDraft = null; st.sheet = 'perfil'; render(); return; }
-  if (d.mapa) { const f = $('fperfil'); const keep = f ? Object.fromEntries(new FormData(f)) : null; st.mapaDraft = d.mapa; render(); if (keep) { const n = $('fperfil'); Object.entries(keep).forEach(([k, v]) => { if (n.elements[k]) n.elements[k].value = v; }); } return; }
+  if (d.mapa) { const f = $('fperfil'); const keep = f ? Object.fromEntries(new FormData(f)) : null; st.mapaDraft = d.mapa; render(); if (keep) { const n = $('fperfil'); [...n.elements].forEach(el => { if (!el.name) return; if (el.type === 'checkbox') el.checked = el.name in keep; else if (el.name in keep) el.value = keep[el.name]; }); } return; }
   if (d.open === 'crear') { draft = { n: '', e: [], id: null, o: objDe().id }; st.sheet = 'crear'; render(); return; }
   if (d.open === 'pick') { draft.n = $('pn').value; bq.pick = 'plant'; st.sheet = 'buscar'; render(); $('scr').scrollTop = 0; return; }
   if (d.open === 'pickLive') { bq.pick = 'live'; st.sheet = 'buscar'; render(); $('scr').scrollTop = 0; return; }
@@ -875,7 +928,7 @@ document.addEventListener('submit', async ev => {
     if (!g('nombre')) { msg.className = 'msg e'; msg.textContent = 'Escribe tu nombre.'; return; }
     const peso = g('peso') ? +g('peso') : null;
     if (peso != null && !(peso > 0)) { msg.className = 'msg e'; msg.textContent = 'El peso no es válido.'; return; }
-    const upd = { nombre: g('nombre'), genero: g('genero') || null, peso_corporal_kg: peso, fecha_nacimiento: g('nac') || null, mapa_muscular: st.mapaDraft || ME.mapa_muscular };
+    const upd = { nombre: g('nombre'), genero: g('genero') || null, peso_corporal_kg: peso, fecha_nacimiento: g('nac') || null, mapa_muscular: st.mapaDraft || ME.mapa_muscular, mostrar_sugerencias: fd.get('sug') === 'on', progresion_automatica: fd.get('pauto') === 'on', calentamiento_automatico: fd.get('cauto') === 'on' };
     const { error } = await sb.from('usuario').update(upd).eq('id_usuario', YO);
     if (error) { msg.className = 'msg e'; msg.textContent = 'No se pudo guardar.'; return; }
     Object.assign(ME, upd); UID[YO].n = ME.nombre; UID[YO].g = ME.genero; UID[YO].mapa = ME.mapa_muscular; st.mapaDraft = null;
