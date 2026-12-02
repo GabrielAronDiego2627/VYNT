@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=13';
+import { FORMAS } from './formas.js?v=14';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -37,7 +37,7 @@ const COLORES = ['#5AA9E6', '#FF8A3D', '#9B7BFF', '#6FBF8A', '#F2C230', '#FF9E9E
 let catalogoListo = false;
 
 async function cargarCatalogo() {
-  const [grupos, musculos, rangos, ejs, trab, exige, logros, plants, incl, objs] = await Promise.all([
+  const [grupos, musculos, rangos, ejs, trab, exige, logros, plants, incl, objs, progs] = await Promise.all([
     all(() => sb.from('grupo_muscular').select('id_grupo,nombre').order('id_grupo')),
     all(() => sb.from('musculo').select('id_musculo,nombre,id_grupo').order('id_musculo')),
     all(() => sb.from('rango').select('*').order('orden')),
@@ -48,6 +48,7 @@ async function cargarCatalogo() {
     all(() => sb.from('plantilla').select('id_plantilla,nombre,id_usuario,fecha_creacion,id_objetivo').order('id_plantilla')),
     all(() => sb.from('incluye').select('*').order('id_plantilla').order('orden')),
     all(() => sb.from('objetivo').select('*').order('id_objetivo')),
+    all(() => sb.from('progresa_a').select('*')),
   ]);
   OBJ = objs.map(o => ({ id: o.id_objetivo, n: o.nombre, d: o.descripcion, rmin: o.repeticiones_min, rmax: o.repeticiones_max, pmin: +o.porcentaje_1rm_min, pmax: +o.porcentaje_1rm_max, s: o.series, desc: o.descanso_seg, rpemin: o.rpe_min, rpemax: o.rpe_max, smin: o.series_semanales_min, smax: o.series_semanales_max }));
   OBJID = {}; OBJ.forEach(o => OBJID[o.id] = o);
@@ -57,12 +58,13 @@ async function cargarCatalogo() {
   R = rangos.map(r => ({ id: r.id_rango, o: r.orden - 1, n: r.nombre, c: r.color, i: r.representacion }));
   const rix = {}; R.forEach((r, i) => rix[r.id] = i);
   ejs.forEach(e => {
-    const x = { id: e.id_ejercicio, n: e.nombre, eq: e.equipamiento || '—', t: e.tipo || 'Compuesto', d: e.descripcion || '', f: e.foto, p: null, s: [], uh: R.map(() => 0), um: R.map(() => 0) };
+    const x = { id: e.id_ejercicio, n: e.nombre, eq: e.equipamiento || '—', t: e.tipo || 'Compuesto', d: e.descripcion || '', f: e.foto, pl: e.plano_movimiento || '', ar: e.articulaciones || '', mas: [], menos: [], p: null, s: [], uh: R.map(() => 0), um: R.map(() => 0) };
     EX[x.n] = x; EXID[x.id] = x;
   });
   trab.forEach(t => { const x = EXID[t.id_ejercicio]; if (!x) return; t.principal ? x.p = mn[t.id_musculo] : x.s.push(mn[t.id_musculo]); });
   Object.values(EX).forEach(x => { if (!x.p) x.p = x.s.shift() || MUS[0]; });
   exige.forEach(r => { const x = EXID[r.id_ejercicio]; if (!x) return; const i = rix[r.id_rango]; x.uh[i] = +r.peso_minimo_hombre_kg; x.um[i] = +r.peso_minimo_mujer_kg; });
+  progs.forEach(p => { const a = EXID[p.id_ejercicio], b = EXID[p.id_progresion]; if (a && b) { a.mas.push(b.n); b.menos.push(a.n); } });
   LOGROS = logros.map(l => ({ id: l.id_logro, n: l.nombre, d: l.descripcion, i: l.icono }));
   plantillas(plants, incl);
   catalogoListo = true;
@@ -424,6 +426,17 @@ function vPanel() {
    <div class="list rpetabla">${[[10, '0', 'No podías hacer ni una más'], [9, '1', 'Te quedaba 1 repetición'], [8, '2', 'Te quedaban 2'], [7, '3', 'Te quedaban 3, la barra aún va rápida'], [6, '4 o más', 'Esfuerzo moderado, técnica cómoda']].map(([a, b, c]) => `<div class="item"><b class="rpev">${a}</b><span class="grow"><h3>RIR ${b}</h3><span class="small mut">${c}</span></span></div>`).join('')}</div>
    <p class="small mut" style="margin:10px 0 14px">Cada objetivo marca un RPE: entrenar cerca del fallo (RPE 8–9) da más estímulo pero también más fatiga. Escala de RIR de Zourdos y colaboradores (2016).</p>
    <button class="btn full" type="button" data-cerrarpanel>Cerrar</button></div>`;
+  if (p.tipo === 'porque' && p.que === 'planos') {
+    return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
+   <div class="eyebrow">Biomecánica</div><h2 id="pt" style="margin:2px 0 12px">Cómo leer la ficha técnica</h2>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">Los movimientos se describen desde la <b>posición anatómica</b> (de pie, brazos a los lados y palmas hacia delante) y con tres <b>planos</b>:</p>
+   <ul class="small" style="line-height:1.55;margin:0 0 10px;padding-left:18px"><li><b>Sagital</b>: divide el cuerpo en izquierda y derecha. Movimientos hacia delante y atrás: flexión y extensión (sentadilla, curl, remo).</li>
+   <li><b>Frontal</b>: divide el cuerpo en delante y detrás. Movimientos hacia los lados: abducción y aducción (elevaciones laterales, dominadas abiertas).</li>
+   <li><b>Transversal</b>: divide el cuerpo en arriba y abajo. Rotaciones y movimientos horizontales: aducción horizontal en el press banca, rotación del tronco.</li></ul>
+   <p class="small" style="line-height:1.55;margin:0 0 10px"><b>Articulaciones y acción</b> indica qué articulaciones se mueven y cómo. Así se entiende por qué trabajan unos músculos y no otros: por ejemplo, el press banca extiende el codo (tríceps) y aduce el hombro en horizontal (pectoral).</p>
+   <p class="small" style="line-height:1.55;margin:0 0 14px"><b>Regresiones y progresiones</b> son el mismo patrón de movimiento más fácil o más difícil (menos estabilidad, más carga o más rango). Sirven para adaptar el ejercicio a tu nivel y avanzar paso a paso: es el principio de progresión aplicado a la técnica.</p>
+   <button class="btn full" type="button" data-cerrarpanel>Entendido</button></div>`;
+  }
   if (p.tipo === 'porque' && p.que === 'equilibrio') {
     return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
    <div class="eyebrow">La ciencia detrás</div><h2 id="pt" style="margin:2px 0 12px">Equilibrio muscular</h2>
@@ -497,6 +510,12 @@ function vFicha(n) {
   ${e.f ? `<div class="foto"><img src="${esc(fotoSrc(e.f, 0))}" alt="${esc(n)}, posición inicial"><img src="${esc(fotoSrc(e.f, 1))}" alt="${esc(n)}, posición final" style="opacity:0"><span class="paso">Inicio</span></div>` : `<div class="nofoto">Sin foto para este ejercicio</div>`}
   <section class="card">${body(m => m === e.p ? 'var(--rojo)' : e.s.includes(m) ? 'var(--rojo2)' : '#26302B', { label: 'Músculos que trabaja' })}
   <div class="legend" style="margin-top:6px"><span><i class="sq" style="background:var(--rojo)"></i>${esc(e.p)}</span>${e.s.map(m => `<span><i class="sq" style="background:var(--rojo2)"></i>${esc(m)}</span>`).join('')}</div></section>
+  <section class="card"><div class="row between"><h2 style="margin:0">Ficha técnica</h2><button class="ayuda" type="button" data-porque="planos">¿Qué es esto?</button></div>
+  ${e.pl ? `<div class="ftec"><span class="eyebrow">Plano de movimiento</span><b>${esc(e.pl)}</b></div>` : ''}
+  ${e.ar ? `<div class="ftec"><span class="eyebrow">Articulaciones y acción</span><ul class="artic">${e.ar.split(' · ').map(a => { const i = a.indexOf(':'); return i > 0 ? `<li><b>${esc(a.slice(0, i))}</b>${esc(a.slice(i))}</li>` : `<li>${esc(a)}</li>`; }).join('')}</ul></div>` : ''}
+  <div class="ftec"><span class="eyebrow">Tipo</span><b>${esc(e.t)}${e.t === 'Compuesto' ? ' (varias articulaciones)' : ' (una articulación)'}</b></div>
+  ${e.menos.length ? `<div class="ftec"><span class="eyebrow">⬇ Más fácil (regresión)</span><div class="list">${e.menos.map(n => `<button class="item" type="button" data-ex="${esc(n)}">${mini(n)}<span class="grow"><h3>${esc(n)}</h3></span><span class="mut" aria-hidden="true">›</span></button>`).join('')}</div></div>` : ''}
+  ${e.mas.length ? `<div class="ftec"><span class="eyebrow">⬆ Más difícil (progresión)</span><div class="list">${e.mas.map(n => `<button class="item" type="button" data-ex="${esc(n)}">${mini(n)}<span class="grow"><h3>${esc(n)}</h3></span><span class="mut" aria-hidden="true">›</span></button>`).join('')}</div></div>` : ''}</section>
   <section class="card"><div class="row between"><h2 style="margin:0">Tu marca</h2>${r ? rk(r.o) : ''}</div>
   ${r ? `<p style="margin:6px 0"><b style="font:700 28px 'Barlow Condensed',sans-serif">${kg(r.v)}</b> <span class="mut small">1RM estimado</span></p><p class="small mut" style="margin:0 0 10px">${r.o >= top ? 'Rango máximo' : `Te faltan <b style="color:var(--ink)">${kg(r.next)}</b> para ${esc(R[r.o + 1].n)}`}</p>${chart(hist)}` : '<p class="small mut">Aún no has hecho este ejercicio.</p>'}
   <p class="small mut" style="margin:10px 0 4px">${corporal(e) ? 'Lastre mínimo' : 'Mínimos'} de cada rango ajustados a ti${ME.peso_corporal_kg ? ` (${kg(+ME.peso_corporal_kg)}` : ' (sin peso en tu perfil'}${ME.fecha_nacimiento ? `, ${edadEn(ME.fecha_nacimiento, Date.now())} años)` : ')'}:</p>
