@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=12';
+import { FORMAS } from './formas.js?v=13';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -209,6 +209,45 @@ function objetivoSemana(uid) { // el objetivo más usado en los últimos 7 días
 const EST = { 0: ['#1E2622', 'Sin entrenar'], bajo: ['#B08A1E', 'Por debajo'], ok: ['#3DBB2E', 'En rango'], alto: ['#5AA9E6', 'Por encima'] };
 const estado = (n, o) => n <= 0 ? '0' : n < o.smin ? 'bajo' : n > o.smax ? 'alto' : 'ok';
 const fmtS = n => (Math.round(n * 2) / 2).toLocaleString('es-ES');
+// Equilibrio muscular (agonistas / antagonistas)
+const PARES = [
+  { n: 'Empuje / tracción', a: 'Empuje', b: 'Tracción', ma: ['Pecho', 'Pecho superior', 'Pecho inferior', 'Deltoides anterior', 'Tríceps'], mb: ['Dorsales', 'Espalda alta', 'Bíceps', 'Deltoides posterior'], consejo: 'Añade remos, jalones o dominadas, y face pull.' },
+  { n: 'Cuádriceps / isquios', a: 'Cuádriceps', b: 'Isquiotibiales', ma: ['Cuádriceps'], mb: ['Isquiotibiales'], consejo: 'Añade curl femoral, peso muerto rumano o curl nórdico.' },
+  { n: 'Hombro delante / detrás', a: 'Deltoides anterior', b: 'Deltoides posterior', ma: ['Deltoides anterior'], mb: ['Deltoides posterior'], consejo: 'Añade pájaros, face pull o remo alto.' },
+  { n: 'Abdomen / lumbar', a: 'Abdomen', b: 'Zona lumbar', ma: ['Abdominales', 'Oblicuos'], mb: ['Zona lumbar'], consejo: 'Añade hiperextensiones, buenos días o superman.' }];
+function nivelMusculos(uid) { // fuerza relativa: mejor marca ajustada / mínimo del rango máximo de su ejercicio
+  const u = UID[uid], mk = marks(uid), niv = {};
+  Object.entries(mk).forEach(([n, o]) => { const e = EX[n]; if (!e || o.aj == null) return; const t = umbrales(e, u.g); const top = t[t.length - 1]; if (!(top > 0)) return; niv[e.p] = Math.max(niv[e.p] || 0, o.aj / top); });
+  return niv;
+}
+function seriesPeriodo(uid, dias) {
+  const v = {}; MUS.forEach(m => v[m] = 0);
+  S.filter(s => s.u === uid && s.t > Date.now() - dias * DAY).forEach(s => s.series.forEach(x => { if (x.tipo !== 'E' || !EX[x.ex]) return; const e = EX[x.ex]; v[e.p] += 1; e.s.forEach(m => v[m] += 0.5); }));
+  return v;
+}
+function equilibrio(uid) {
+  const niv = nivelMusculos(uid), ser = seriesPeriodo(uid, 28);
+  const media = ms => { const v = ms.map(m => niv[m]).filter(x => x > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const suma = ms => ms.reduce((a, m) => a + (ser[m] || 0), 0);
+  return PARES.map(p => {
+    const fa = media(p.ma), fb = media(p.mb), sa = suma(p.ma), sb = suma(p.mb);
+    const rf = fa && fb ? fa / fb : null, rv = sa + sb >= 4 && sb > 0 ? sa / sb : sa >= 4 ? 9 : null;
+    const fuera = r => r != null && (r > 1.25 || r < 0.8);
+    const r = rf ?? rv, debil = r == null ? null : r > 1.25 ? 'b' : r < 0.8 ? 'a' : null;
+    return { ...p, rf, rv, sa, sb, debil, estado: r == null ? 'sin' : fuera(rf) || fuera(rv) ? 'des' : 'ok' };
+  });
+}
+function vEquilibrio() {
+  const eq = equilibrio(YO), fmtR = r => r == null ? '—' : r >= 9 ? 'solo ' : (Math.round(r * 100) / 100).toLocaleString('es-ES');
+  const barra = r => { if (r == null) return ''; const x = Math.max(-1, Math.min(1, Math.log(Math.min(r, 3)) / Math.log(2))); const pos = 50 - x * 45; return `<span class="balanza" aria-hidden="true"><i style="left:${pos}%"></i></span>`; };
+  return `<section class="card cut"><div class="row between"><h2 style="margin:0">Equilibrio muscular</h2><button class="ayuda" type="button" data-porque="equilibrio">¿Por qué?</button></div>
+  <p class="small mut" style="margin:6px 0 8px">Compara músculos que trabajan en sentidos opuestos. Lo ideal es estar cerca de 1: entre 0,8 y 1,25.</p>
+  <div class="list">${eq.map(p => `<div class="item" style="flex-wrap:wrap;align-items:flex-start"><span class="grow"><h3>${esc(p.n)}</h3>
+   <span class="small mut">Fuerza relativa: ${p.rf == null ? 'faltan marcas' : fmtR(p.rf)}</span><span class="small mut" style="display:block">Series en 4 semanas: ${Math.round(p.sa)} ${esc(p.a.toLowerCase())} · ${Math.round(p.sb)} ${esc(p.b.toLowerCase())}</span></span>
+   <span class="tag ${p.estado === 'ok' ? 'objtag' : ''}" style="${p.estado === 'des' ? 'border-color:#D9AE2B;color:#D9AE2B' : ''}">${p.estado === 'ok' ? 'Equilibrado' : p.estado === 'des' ? 'Desequilibrio' : 'Sin datos'}</span>
+   <span style="flex-basis:100%">${barra(p.rf ?? (p.rv != null && p.rv < 9 ? p.rv : null))}<span class="small mut balz"><span>${esc(p.a)}</span><span>${esc(p.b)}</span></span>
+   ${p.estado === 'des' && p.debil ? `<span class="small" style="display:block;margin-top:4px">⚠ ${esc(p.debil === 'b' ? p.b : p.a)} va por detrás. ${p.debil === 'b' ? esc(p.consejo) : 'Dale algo más de trabajo a ese lado.'}</span>` : ''}</span></div>`).join('')}</div></section>`;
+}
 function superoMarca(uid) { // ¿ha superado alguna vez una marca anterior?
   const best = {};
   for (const s of S.filter(x => x.u === uid).sort((a, b) => a.t - b.t)) {
@@ -352,6 +391,7 @@ function vRangos() {
   <section class="card cut">${body(m => R[r.mus[m]].c, { tap: true, sel, mapa: u.mapa, label: 'Rangos por músculo' })}
   <div class="legend" style="margin-top:6px">${R.map(x => `<span><i class="sq" style="background:${x.c}"></i>${esc(x.n)}</span>`).join('')}</div></section>
   <div class="grid2" style="margin-bottom:12px">${Object.keys(GR).map(g => `<div class="stat" style="border-left-color:${R[r.grp[g]].c}"><span>${esc(g)}</span><b style="font-size:19px">${R[r.grp[g]].i} ${esc(R[r.grp[g]].n)}</b></div>`).join('')}</div>
+  ${u.id === YO ? vEquilibrio() : ''}
   <section class="card">${sel ? `<div class="row between" style="margin-bottom:6px"><div><div class="eyebrow">${esc(M2G[sel])}</div><h2 style="margin:0">${esc(sel)}</h2></div>${rk(r.mus[sel])}</div><button class="btn sm ghost" type="button" data-mus="" style="margin-bottom:8px">Ver todos los ejercicios</button>` : `<h2>${u.id === YO ? 'Tus ejercicios' : 'Sus ejercicios'}</h2><p class="small mut" style="margin:-4px 0 8px">Toca un músculo del mapa para filtrar.</p>`}
   ${list.length ? `<div class="list">${list.map(([n, o]) => {
     const t = umbrales(EX[n], u.g); const pct = o.o >= top ? 100 : Math.round((o.aj - t[o.o]) / ((t[o.o + 1] - t[o.o]) || 1) * 100);
@@ -384,6 +424,16 @@ function vPanel() {
    <div class="list rpetabla">${[[10, '0', 'No podías hacer ni una más'], [9, '1', 'Te quedaba 1 repetición'], [8, '2', 'Te quedaban 2'], [7, '3', 'Te quedaban 3, la barra aún va rápida'], [6, '4 o más', 'Esfuerzo moderado, técnica cómoda']].map(([a, b, c]) => `<div class="item"><b class="rpev">${a}</b><span class="grow"><h3>RIR ${b}</h3><span class="small mut">${c}</span></span></div>`).join('')}</div>
    <p class="small mut" style="margin:10px 0 14px">Cada objetivo marca un RPE: entrenar cerca del fallo (RPE 8–9) da más estímulo pero también más fatiga. Escala de RIR de Zourdos y colaboradores (2016).</p>
    <button class="btn full" type="button" data-cerrarpanel>Cerrar</button></div>`;
+  if (p.tipo === 'porque' && p.que === 'equilibrio') {
+    return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
+   <div class="eyebrow">La ciencia detrás</div><h2 id="pt" style="margin:2px 0 12px">Equilibrio muscular</h2>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">Cada articulación se mueve gracias a pares de músculos que tiran en sentidos opuestos (agonista y antagonista). Si uno es mucho más fuerte que el otro, la articulación queda descompensada y aumenta el riesgo de lesión.</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">En un estudio prospectivo con 462 futbolistas profesionales, <b>Croisier y col. (2008)</b> vieron que los jugadores con desequilibrios de fuerza sin corregir tenían un riesgo de lesión de isquiotibiales <b>4,7 veces mayor</b>, y que corregir esos desequilibrios reducía la incidencia de lesiones.</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">En el hombro, un desequilibrio entre la musculatura anterior (empuje) y la posterior (tracción) se asocia a un mayor riesgo de lesión. Además, en adultos que entrenan por ocio es habitual que el empuje domine: en un estudio con flexiones y dominadas modificadas, la relación empuje/tracción fue de 1,57 en hombres y 2,72 en mujeres (Negrete y col., 2013).</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">Cómo lo calcula VYNT: la <b>fuerza relativa</b> compara tu mejor marca (ajustada a tu peso y edad) con el estándar de cada ejercicio, así que un 1 significa que ambos lados están al mismo nivel. Si aún no hay marcas en los dos lados, se usan las <b>series de las últimas 4 semanas</b>. Se marca desequilibrio fuera de 0,8–1,25, un margen orientativo.</p>
+   <p class="small mut" style="margin:0 0 14px">Fuentes: Croisier y col. (2008), Am J Sports Med 36(8):1469-75 · Negrete y col. (2013), Int J Sports Phys Ther 8(2):138-44.</p>
+   <button class="btn full" type="button" data-cerrarpanel>Entendido</button></div>`;
+  }
   if (p.tipo === 'porque' && p.que === 'volumen') {
     return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
    <div class="eyebrow">La ciencia detrás</div><h2 id="pt" style="margin:2px 0 12px">Volumen semanal</h2>
