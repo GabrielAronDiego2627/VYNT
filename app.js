@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=17';
+import { FORMAS } from './formas.js?v=18';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -175,8 +175,8 @@ function marks(uid, before) {
   });
   return m;
 }
-function ranks(uid) {
-  const u = UID[uid], mk = marks(uid); const ex = {}, mus = {}, grp = {};
+function ranks(uid, before) {
+  const u = UID[uid], mk = marks(uid, before); const ex = {}, mus = {}, grp = {};
   Object.entries(mk).forEach(([n, o]) => {
     const e = EX[n]; if (!e) return;
     if (uid !== YO) { ex[n] = { v: o.v, aj: o.aj, o: o.o, next: o.next }; return; }
@@ -222,18 +222,18 @@ const PARES = [
   { n: 'Cuádriceps / isquios', a: 'Cuádriceps', b: 'Isquiotibiales', ma: ['Cuádriceps'], mb: ['Isquiotibiales'], consejo: 'Añade curl femoral, peso muerto rumano o curl nórdico.' },
   { n: 'Hombro delante / detrás', a: 'Deltoides anterior', b: 'Deltoides posterior', ma: ['Deltoides anterior'], mb: ['Deltoides posterior'], consejo: 'Añade pájaros, face pull o remo alto.' },
   { n: 'Abdomen / lumbar', a: 'Abdomen', b: 'Zona lumbar', ma: ['Abdominales', 'Oblicuos'], mb: ['Zona lumbar'], consejo: 'Añade hiperextensiones, buenos días o superman.' }];
-function nivelMusculos(uid) { // fuerza relativa: mejor marca ajustada / mínimo del rango máximo de su ejercicio
-  const u = UID[uid], mk = marks(uid), niv = {};
+function nivelMusculos(uid, before) { // fuerza relativa: mejor marca ajustada / mínimo del rango máximo de su ejercicio
+  const u = UID[uid], mk = marks(uid, before), niv = {};
   Object.entries(mk).forEach(([n, o]) => { const e = EX[n]; if (!e || o.aj == null) return; const t = umbrales(e, u.g); const top = t[t.length - 1]; if (!(top > 0)) return; niv[e.p] = Math.max(niv[e.p] || 0, o.aj / top); });
   return niv;
 }
-function seriesPeriodo(uid, dias) {
+function seriesPeriodo(uid, dias, hasta = Date.now()) {
   const v = {}; MUS.forEach(m => v[m] = 0);
-  S.filter(s => s.u === uid && s.t > Date.now() - dias * DAY).forEach(s => s.series.forEach(x => { if (x.tipo !== 'E' || !EX[x.ex]) return; const e = EX[x.ex]; v[e.p] += 1; e.s.forEach(m => v[m] += 0.5); }));
+  S.filter(s => s.u === uid && s.t > hasta - dias * DAY && s.t <= hasta).forEach(s => s.series.forEach(x => { if (x.tipo !== 'E' || !EX[x.ex]) return; const e = EX[x.ex]; v[e.p] += 1; e.s.forEach(m => v[m] += 0.5); }));
   return v;
 }
-function equilibrio(uid) {
-  const niv = nivelMusculos(uid), ser = seriesPeriodo(uid, 28);
+function equilibrio(uid, hasta) {
+  const niv = nivelMusculos(uid, hasta ? hasta + 1 : undefined), ser = seriesPeriodo(uid, 28, hasta || Date.now());
   const media = ms => { const v = ms.map(m => niv[m]).filter(x => x > 0); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const suma = ms => ms.reduce((a, m) => a + (ser[m] || 0), 0);
   return PARES.map(p => {
@@ -933,6 +933,7 @@ function vPerfil() {
    <p class="small mut" style="margin:0 0 10px">Tus rangos se ajustan a tu sexo, tu peso corporal y tu edad. Cada sesión guarda el peso que tenías ese día, así que actualiza tu peso cuando cambie. "Otro" y "Sin indicar" usan la tabla de hombre.</p>
    <p class="msg" id="pmsg"></p>
    <button class="btn pri full" type="submit">Guardar</button></form>
+  ${vInformeCard()}
   <section class="card cut"><h2>Seguridad</h2>
    <form id="fclave" novalidate><label class="fld"><span class="eyebrow">Nueva contraseña</span><span class="passw"><input class="txt" name="pass" type="password" autocomplete="new-password" minlength="8"><button type="button" class="verpass" data-verpass aria-label="Mostrar contraseña">Ver</button></span></label>${medidor('fz2')}
    <p class="msg" id="cmsg"></p><button class="btn full" type="submit">Cambiar contraseña</button></form>
@@ -1046,6 +1047,118 @@ async function guardarTest(btn) {
     await recargarPlantillas(); await guardarLogros();
     lsSet(ONB_KEY(), true); st.onb.paso = 5; render(); $('scr').scrollTop = 0;
   } catch (e) { console.error(e); btn.disabled = false; btn.textContent = 'Guardar y ver mis rangos'; $('omsg').className = 'msg e'; $('omsg').textContent = 'No se pudo guardar. Revisa la conexión e inténtalo otra vez.'; }
+}
+
+/* INFORME MENSUAL: datos del mes para informe.js (que dibuja el PDF) */
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const mesClave = t => { const d = new Date(t); return d.getFullYear() * 12 + d.getMonth(); };
+const mesNombre = k => MESES[k % 12] + ' ' + Math.floor(k / 12);
+function mesesConSesiones() { return [...new Set(S.filter(s => s.u === YO).map(s => mesClave(s.t)))].sort((a, b) => b - a); }
+const num1 = v => (Math.round(v * 10) / 10).toLocaleString('es-ES');
+function mapaInforme(r, entrenados) { // mapa muscular con colores explícitos (sin CSS) para el PDF
+  const F = FORMAS[ME.mapa_muscular === 'Mujer' ? 'mujer' : 'hombre'];
+  const pts = L => L.map(p => p.join(',')).join(' '), espejo = ['', ' transform="translate(200,0) scale(-1,1)"'];
+  const pelo = L => L ? espejo.map(t => `<g${t}><polygon fill="#C4CCC7" points="${pts(L)}"/></g>`).join('') : '';
+  const color = m => entrenados.has(m) ? R[r.mus[m]].c : '#D3DAD5';
+  const vista = (parts, label, ox, back) => {
+    let g = `<g transform="translate(${ox},0)">${back ? '' : pelo(F.pelo_frente)}<polygon fill="#EEF1EF" stroke="#C4CCC7" stroke-width="1" points="${pts(F.sil)}"/>`;
+    espejo.forEach(t => { g += `<g${t}>` + parts.map(([m, ps]) => ps.map(pl => `<polygon fill="${color(m)}" stroke="#FFFFFF" stroke-width="0.6" points="${pts(pl)}"/>`).join('')).join('') + '</g>'; });
+    g += back ? pelo(F.pelo_espalda) + (F.coleta ? `<polygon fill="#C4CCC7" points="${pts(F.coleta)}"/>` : '') : pelo(F.flequillo);
+    return g + `<text x="100" y="366" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="10" font-weight="700" fill="#5F6B64">${label}</text></g>`;
+  };
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="262" height="372" viewBox="34 0 262 372"><rect x="34" y="0" width="262" height="372" fill="#FFFFFF"/>${vista(F.front, 'FRENTE', 0, false)}${vista(F.back, 'ESPALDA', 130, true)}</svg>`;
+}
+function datosInforme(k) {
+  const y = Math.floor(k / 12), m = k % 12, ini = new Date(y, m, 1).getTime(), fin = new Date(y, m + 1, 1).getTime(), iniP = new Date(y, m - 1, 1).getTime();
+  const nd = new Date(y, m + 1, 0).getDate(), hasta = Math.min(fin, Date.now());
+  const semanas = Math.max(1, (hasta - ini) / DAY / 7);
+  const mias = S.filter(s => s.u === YO), ses = mias.filter(s => s.t >= ini && s.t < fin), prev = mias.filter(s => s.t >= iniP && s.t < ini);
+  const efect = s => s.series.filter(x => x.tipo === 'E' && EX[x.ex]);
+  const stats = L => ({ n: L.length, dias: new Set(L.map(s => new Date(s.t).getDate())).size, min: L.reduce((a, s) => a + (+s.dur || 0), 0), vol: L.reduce((a, s) => a + vol(s), 0), ser: L.reduce((a, s) => a + efect(s).length, 0) });
+  const A = stats(ses), B = stats(prev), mesPrev = MESES[(m + 11) % 12];
+  const kpi = (l, v, a, b) => { const d = prev.length && b > 0 ? Math.round((a - b) / b * 100) : null; return { l, v, d: d == null ? null : `${d > 0 ? '+' : ''}${d} % vs ${mesPrev.slice(0, 3)}.`, dn: d }; };
+  const horas = mn => mn >= 60 ? `${Math.floor(mn / 60)} h ${mn % 60} min` : `${mn} min`;
+  // objetivo del mes: el más usado en sus sesiones
+  const cuenta = {}; ses.forEach(s => { const o = objDe(s.obj).id; cuenta[o] = (cuenta[o] || 0) + 1; });
+  const top = Object.entries(cuenta).sort((a, b) => b[1] - a[1])[0], ob = objDe(top ? +top[0] : undefined);
+  // constancia: semanas (de lunes a domingo) del mes
+  const semanaDe = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); };
+  const porSemana = {}; for (let t = ini; t < hasta; t += DAY) porSemana[semanaDe(t)] ||= 0; ses.forEach(s => porSemana[semanaDe(s.t)] = (porSemana[semanaDe(s.t)] || 0) + 1);
+  const nSem = Object.keys(porSemana).length, sem2 = Object.values(porSemana).filter(c => c >= 2).length;
+  // fuerza
+  const mI = marks(YO, ini), rI = ranks(YO, ini), rF = ranks(YO, fin);
+  const cnt = {}; ses.forEach(s => efect(s).forEach(x => cnt[x.ex] = (cnt[x.ex] || 0) + 1));
+  const mejorEn = (s, n) => Math.max(0, ...s.series.filter(x => x.tipo === 'E' && x.ex === n).map(x => e1(x.w, x.r)));
+  const ejercicios = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n]) => {
+    const L = ses.filter(s => s.series.some(x => x.tipo === 'E' && x.ex === n));
+    const a = mejorEn(L[0], n), b = mejorEn(L[L.length - 1], n), c = a > 0 ? Math.round((b - a) / a * 100) : null;
+    const o = rF.ex[n] ? rF.ex[n].o : null;
+    return { n, ses: L.length, ini: a > 0 ? kg(a) : 'Sin lastre', fin: b > 0 ? kg(b) : 'Sin lastre', cambio: c == null || b <= 0 || L.length < 2 ? '-' : `${c > 0 ? '+' : ''}${c} %`, cn: c == null || b <= 0 || L.length < 2 ? 0 : c, rango: o == null ? null : { n: R[o].n, c: R[o].c } };
+  });
+  const mejorMes = {}; ses.forEach(s => efect(s).forEach(x => { mejorMes[x.ex] = Math.max(mejorMes[x.ex] || 0, e1(x.w, x.r)); }));
+  const batidos = Object.keys(mejorMes).filter(n => mI[n] && mejorMes[n] > mI[n].v).length, nuevos = Object.keys(mejorMes).filter(n => !mI[n]).length;
+  const txtNuevos = nuevos ? `${nuevos} ${nuevos === 1 ? 'ejercicio nuevo' : 'ejercicios nuevos'}` : '';
+  const records = batidos ? `Has superado tu mejor marca en ${batidos} ${batidos === 1 ? 'ejercicio' : 'ejercicios'}${nuevos ? ` y has registrado ${txtNuevos}` : ''}.` : nuevos ? `Has registrado ${txtNuevos}. Desde aquí, a superar marcas.` : 'Este mes no has superado ninguna mejor marca.';
+  // rangos y logros
+  const entrenados = new Set(Object.keys(rF.ex).map(n => EX[n].p));
+  const subidas = MUS.filter(x => rF.mus[x] > rI.mus[x]).sort((a, b) => rF.mus[b] - rF.mus[a]).map(x => ({ m: x, de: R[rI.mus[x]].n, a: R[rF.mus[x]].n }));
+  const logros = Object.entries(OBTF).filter(([, f]) => { const t = new Date(f + 'T12:00:00').getTime(); return t >= ini && t < fin; }).map(([n]) => { const l = LOGROS.find(x => x.n === n); return { n, d: l ? l.d : '' }; });
+  // volumen por músculo (series efectivas semanales, conteo fraccional)
+  const vz = {}; MUS.forEach(x => vz[zona(x)] = 0);
+  ses.forEach(s => efect(s).forEach(x => { const e = EX[x.ex], ms = new Map(); ms.set(zona(e.p), 1); e.s.forEach(z => { const q = zona(z); if (!ms.has(q)) ms.set(q, 0.5); }); ms.forEach((f, q) => vz[q] += f); }));
+  const volumen = Object.entries(vz).map(([z, t]) => { const v = t / semanas, est = estado(v, ob); return { z, v, est, txt: v > 0 ? fmtS(v) : '0' }; });
+  const volEscala = Math.max(ob.smax * 1.4, ...volumen.map(v => v.v * 1.05), 1);
+  // equilibrio a final de mes
+  const eq = equilibrio(YO, hasta);
+  const rel = r => r < 0.1 ? 'menos de 0,1' : r >= 9 ? 'solo un lado' : (Math.round(r * 100) / 100).toLocaleString('es-ES');
+  const equil = eq.map(p => { return { n: p.n, ratio: p.rf == null ? 'Fuerza: faltan marcas' : 'Fuerza: ' + rel(p.rf), nota: p.rv == null ? 'Series: pocas' : `Series: ${rel(p.rv)} (${Math.round(p.sa)} / ${Math.round(p.sb)})`, estado: p.estado === 'ok' ? 'Equilibrado' : p.estado === 'des' ? 'Desequilibrio' : 'Sin datos', e: p.estado }; });
+  // recomendaciones (máximo 4, por prioridad)
+  const recs = [], frec = A.n / semanas;
+  if (A.n && frec < 2 && semanas >= 2) recs.push({ t: 'Entrena al menos 2 días por semana', txt: `Este mes has hecho una media de ${num1(frec)} sesiones por semana. Trabajar cada músculo 2 veces por semana da más resultados que hacerlo una sola vez, con el mismo volumen total.`, src: 'Schoenfeld, Ogborn y Krieger (2016), Sports Med 46(11):1689-97 · ACSM (2009), Med Sci Sports Exerc 41(3):687-708.' });
+  eq.filter(p => p.estado === 'des' && p.debil).slice(0, 2).forEach(p => { const d = p.debil === 'b' ? p.b : p.a; recs.push({ t: `Equilibra ${p.n.toLowerCase()}`, txt: `${d} va por detrás de su antagonista. ${p.debil === 'b' ? p.consejo : 'Dale algo más de trabajo a ese lado.'} Un desequilibrio grande entre músculos opuestos se asocia a más riesgo de lesión.`, src: 'Croisier y col. (2008), Am J Sports Med 36(8):1469-75 · Negrete y col. (2013), Int J Sports Phys Ther 8(2):138-44.' }); });
+  const GRANDES = ['Cuádriceps', 'Isquiotibiales', 'Glúteos', 'Dorsales', 'Pecho (total)'];
+  const bajos = volumen.filter(v => v.est === 'bajo' || (v.v === 0 && GRANDES.includes(v.z))).sort((a, b) => a.v - b.v).slice(0, 3);
+  if (A.n && bajos.length) recs.push({ t: `Sube el volumen de ${bajos.map(v => v.z.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' y $1')}`, txt: `Para ${ob.n.toLowerCase()} la referencia es de ${ob.smin} a ${ob.smax} series efectivas por músculo y semana, y te has quedado en ${bajos.map(v => `${fmtS(v.v)} (${v.z.toLowerCase()})`).join(', ')}. Añade 2-4 series semanales a cada uno.`, src: 'Schoenfeld, Ogborn y Krieger (2017), J Sports Sci 35(11):1073-82 · Baz-Valle y col. (2022), J Hum Kinet 81:199-210.' });
+  const estancados = Object.keys(cnt).filter(n => mI[n] && mI[n].v > 0 && ses.filter(s => s.series.some(x => x.tipo === 'E' && x.ex === n)).length >= 3 && (mejorMes[n] || 0) <= mI[n].v).slice(0, 2);
+  if (estancados.length) recs.push({ t: `Rompe el estancamiento en ${estancados.join(' y ').toLowerCase()}`, txt: `Has entrenado ${estancados.length > 1 ? 'estos ejercicios' : 'este ejercicio'} al menos 3 veces este mes sin superar tu mejor marca. Cambia unas semanas el rango de repeticiones o haz una semana de descarga con un 40-60 % menos de volumen.`, src: 'Kraemer y Ratamess (2004), Med Sci Sports Exerc 36(4):674-88 · ACSM (2009).' });
+  const altos = volumen.filter(v => v.est === 'alto').sort((a, b) => b.v - a.v).slice(0, 2);
+  if (altos.length) recs.push({ t: `Vigila el volumen de ${altos.map(v => v.z.toLowerCase()).join(' y ')}`, txt: `Estás por encima de ${ob.smax} series semanales. Más volumen sigue sumando, pero cada vez menos, y aumenta la fatiga: si no notas progreso, reparte esas series en otros músculos.`, src: 'Pelland y col. (2024), SportRxiv · Schoenfeld, Ogborn y Krieger (2017).' });
+  if (!recs.length) recs.push({ t: 'Buen mes: sigue así', txt: 'Frecuencia, volumen y equilibrio están en rango. Sigue con la progresión doble: cuando completes el máximo de repeticiones en todas las series, sube la carga un 2-5 %.', src: 'ACSM (2009), Med Sci Sports Exerc 41(3):687-708.' });
+  const mes = mesNombre(k);
+  return {
+    nombre: ME.nombre || 'Sin nombre', mes: mes[0].toUpperCase() + mes.slice(1), mesPrev: prev.length ? mesPrev : null,
+    generado: new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }), objetivo: { n: ob.n, smin: ob.smin, smax: ob.smax },
+    kpis: [kpi('SESIONES', String(A.n), A.n, B.n), kpi('DÍAS', String(A.dias), A.dias, B.dias), kpi('TIEMPO', horas(A.min), A.min, B.min), kpi('VOLUMEN', fmt(A.vol) + ' kg', A.vol, B.vol), kpi('SERIES', String(A.ser), A.ser, B.ser)],
+    cal: { nd, ini: (new Date(y, m, 1).getDay() + 6) % 7, dias: [...new Set(ses.map(s => new Date(s.t).getDate()))] },
+    constancia: [['Días entrenados', `${A.dias} de ${nd}`], ['Sesiones por semana', num1(A.n / semanas)], ['Duración media', A.n ? `${Math.round(A.min / A.n)} min` : '-'], ['Semanas con 2 o más sesiones', `${sem2} de ${nSem}`]],
+    acsm: 'Referencia del ACSM (2009): 2-3 días por semana si empiezas, 3-4 si tienes experiencia intermedia y 4-6 si eres avanzado.',
+    ejercicios, records, subidas, logros, mapaSvg: mapaInforme(rF, entrenados), leyenda: R.map(r => ({ n: r.n, c: r.c })),
+    volumen, volEscala, equilibrio: equil, recs: recs.slice(0, 4)
+  };
+}
+async function generarInforme(btn) {
+  const k = +$('mesinf').value, txt = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Preparando…';
+  try {
+    const { crearInforme } = await import('./informe.js?v=1');
+    const bytes = await crearInforme(datosInforme(k));
+    const nombre = `VYNT-informe-${Math.floor(k / 12)}-${String(k % 12 + 1).padStart(2, '0')}.pdf`;
+    const file = new File([bytes], nombre, { type: 'application/pdf' });
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let hecho = false;
+    if (ios && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: nombre }); hecho = true; } catch (e) { if (e.name === 'AbortError') hecho = true; }
+    }
+    if (!hecho) { const url = URL.createObjectURL(file), a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
+    toast('Informe listo');
+  } catch (e) { console.error(e); toast(navigator.onLine ? 'No se pudo crear el informe. Inténtalo otra vez.' : 'Sin conexión: abre la app con internet una vez para poder crear informes.'); }
+  btn.disabled = false; btn.textContent = txt;
+}
+function vInformeCard() {
+  const ms = mesesConSesiones();
+  return `<section class="card cut"><h2>Informe mensual</h2>
+   <p class="small mut" style="margin:0 0 10px">Un PDF con tu mes: constancia, fuerza, rangos, volumen por músculo, equilibrio y recomendaciones con su base científica.</p>
+   ${ms.length ? `<div class="row" style="gap:8px"><select class="sel grow" id="mesinf" aria-label="Mes del informe" style="min-height:44px">${ms.map(k => `<option value="${k}">${esc(mesNombre(k)[0].toUpperCase() + mesNombre(k).slice(1))}</option>`).join('')}</select><button class="btn pri" type="button" data-informe>Descargar PDF</button></div>` : '<p class="small mut" style="margin:0">Podrás crearlo cuando termines tu primera sesión.</p>'}</section>`;
 }
 
 /* ACCESO (registro / inicio de sesión) */
@@ -1209,6 +1322,7 @@ document.addEventListener('click', async ev => {
     if (error) { toast('No se pudo guardar. Inténtalo otra vez.'); return; } ME.fecha_consentimiento = f; st.panel = null; if (debeVerBienvenida() && !st.live) abrirBienvenida(); render(); return;
   }
   if (d.noconsent !== undefined) { st.panel = null; await sb.auth.signOut(); return; }
+  if (d.informe !== undefined) { generarInforme(b); return; }
   if (d.onb !== undefined) { abrirBienvenida(); st.sheet = null; render(); $('scr').scrollTop = 0; return; }
   if (st.onb) {
     if (d.onbsaltar !== undefined || d.onbfin !== undefined) { cerrarBienvenida(); return; }
