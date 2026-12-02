@@ -25,13 +25,15 @@
         "Id plantilla",
         "Nombre",
         "Fecha de creación",
-        "Id usuario"
+        "Id usuario",
+        "Id objetivo"
       ],
       "clave": [
         "Id plantilla"
       ],
       "foranea": [
-        "Id usuario"
+        "Id usuario",
+        "Id objetivo"
       ],
       "x": 738,
       "y": 413
@@ -83,14 +85,16 @@
         "Volumen total (kg)",
         "Peso corporal (kg)",
         "Id usuario",
-        "Id plantilla"
+        "Id plantilla",
+        "Id objetivo"
       ],
       "clave": [
         "Id sesión"
       ],
       "foranea": [
         "Id usuario",
-        "Id plantilla"
+        "Id plantilla",
+        "Id objetivo"
       ],
       "x": 738,
       "y": 805
@@ -164,6 +168,29 @@
       "foranea": [],
       "x": 140,
       "y": 90
+    },
+    {
+      "id": "objetivo",
+      "nombre": "OBJETIVO",
+      "atributos": [
+        "Id objetivo",
+        "Nombre",
+        "Descripción",
+        "Repeticiones mín.",
+        "Repeticiones máx.",
+        "% 1RM mín.",
+        "% 1RM máx.",
+        "Series",
+        "Descanso (s)",
+        "RPE mín.",
+        "RPE máx."
+      ],
+      "clave": [
+        "Id objetivo"
+      ],
+      "foranea": [],
+      "x": 1010,
+      "y": 600
     }
   ],
   "correspondencias": [
@@ -576,6 +603,48 @@
         {
           "entidad": "sesion",
           "cardinalidad": "N",
+          "obligatoria": false
+        }
+      ]
+    },
+    {
+      "id": "persigue",
+      "nombre": "PERSIGUE",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 880,
+      "y": 520,
+      "conexiones": [
+        {
+          "entidad": "plantilla",
+          "cardinalidad": "N",
+          "obligatoria": true
+        },
+        {
+          "entidad": "objetivo",
+          "cardinalidad": "1",
+          "obligatoria": false
+        }
+      ]
+    },
+    {
+      "id": "busca",
+      "nombre": "BUSCA",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 980,
+      "y": 760,
+      "conexiones": [
+        {
+          "entidad": "sesion",
+          "cardinalidad": "N",
+          "obligatoria": true
+        },
+        {
+          "entidad": "objetivo",
+          "cardinalidad": "1",
           "obligatoria": false
         }
       ]

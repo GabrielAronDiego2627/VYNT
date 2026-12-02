@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=9';
+import { FORMAS } from './formas.js?v=10';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -31,13 +31,13 @@ const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localSt
 
 /* datos */
 let EX = {}, EXID = {}, R = [], GR = {}, M2G = {}, MUS = [], LOGROS = [], VYNT_PL = [];
-let OBTF = {};
+let OBTF = {}, OBJ = [], OBJID = {};
 let YO = null, ME = null, U = [], UID = {}, S = [], MINE = [], LOGRA = {}, OBT = new Set(), AM = [], LIKES_DADOS = 0;
 const COLORES = ['#5AA9E6', '#FF8A3D', '#9B7BFF', '#6FBF8A', '#F2C230', '#FF9E9E', '#8A9490'];
 let catalogoListo = false;
 
 async function cargarCatalogo() {
-  const [grupos, musculos, rangos, ejs, trab, exige, logros, plants, incl] = await Promise.all([
+  const [grupos, musculos, rangos, ejs, trab, exige, logros, plants, incl, objs] = await Promise.all([
     all(() => sb.from('grupo_muscular').select('id_grupo,nombre').order('id_grupo')),
     all(() => sb.from('musculo').select('id_musculo,nombre,id_grupo').order('id_musculo')),
     all(() => sb.from('rango').select('*').order('orden')),
@@ -45,9 +45,12 @@ async function cargarCatalogo() {
     all(() => sb.from('trabaja').select('*')),
     all(() => sb.from('exige').select('*').order('id_ejercicio').order('id_rango')),
     all(() => sb.from('logro').select('*').order('id_logro')),
-    all(() => sb.from('plantilla').select('id_plantilla,nombre,id_usuario,fecha_creacion').order('id_plantilla')),
+    all(() => sb.from('plantilla').select('id_plantilla,nombre,id_usuario,fecha_creacion,id_objetivo').order('id_plantilla')),
     all(() => sb.from('incluye').select('*').order('id_plantilla').order('orden')),
+    all(() => sb.from('objetivo').select('*').order('id_objetivo')),
   ]);
+  OBJ = objs.map(o => ({ id: o.id_objetivo, n: o.nombre, d: o.descripcion, rmin: o.repeticiones_min, rmax: o.repeticiones_max, pmin: +o.porcentaje_1rm_min, pmax: +o.porcentaje_1rm_max, s: o.series, desc: o.descanso_seg, rpemin: o.rpe_min, rpemax: o.rpe_max }));
+  OBJID = {}; OBJ.forEach(o => OBJID[o.id] = o);
   const gn = {}; grupos.forEach(g => { gn[g.id_grupo] = g.nombre; GR[g.nombre] = []; });
   const mn = {}; musculos.forEach(m => { mn[m.id_musculo] = m.nombre; GR[gn[m.id_grupo]].push(m.nombre); M2G[m.nombre] = gn[m.id_grupo]; });
   MUS = Object.keys(M2G);
@@ -66,14 +69,14 @@ async function cargarCatalogo() {
 }
 function plantillas(plants, incl) {
   const by = {}; incl.forEach(i => (by[i.id_plantilla] ||= []).push(i));
-  const mk = p => ({ id: p.id_plantilla, n: p.nombre, u: p.id_usuario, t: Date.parse(p.fecha_creacion), e: (by[p.id_plantilla] || []).filter(i => EXID[i.id_ejercicio]).map(i => ({ n: EXID[i.id_ejercicio].n, s: i.series_objetivo || 3, r: i.repeticiones_objetivo || 10, d: i.descanso_seg ?? 90 })) });
+  const mk = p => ({ id: p.id_plantilla, n: p.nombre, u: p.id_usuario, o: p.id_objetivo, t: Date.parse(p.fecha_creacion), e: (by[p.id_plantilla] || []).filter(i => EXID[i.id_ejercicio]).map(i => ({ n: EXID[i.id_ejercicio].n, s: i.series_objetivo || 3, r: i.repeticiones_objetivo || 10, d: i.descanso_seg ?? 90 })) });
   const ps = plants.map(mk);
   VYNT_PL = ps.filter(p => p.u !== YO && p.e.length);
   MINE = ps.filter(p => p.u === YO).sort((a, b) => b.t - a.t);
 }
 async function recargarPlantillas() {
   const [plants, incl] = await Promise.all([
-    all(() => sb.from('plantilla').select('id_plantilla,nombre,id_usuario,fecha_creacion').order('id_plantilla')),
+    all(() => sb.from('plantilla').select('id_plantilla,nombre,id_usuario,fecha_creacion,id_objetivo').order('id_plantilla')),
     all(() => sb.from('incluye').select('*').order('id_plantilla').order('orden'))]);
   plantillas(plants, incl);
 }
@@ -111,7 +114,7 @@ async function cargarUsuario() {
   const bySes = {}; series.sort((a, b) => a.id_serie - b.id_serie).forEach(x => (bySes[x.id_sesion] ||= []).push(x));
   const lk = {}; likes.forEach(l => (lk[l.id_sesion] ||= new Set()).add(l.id_usuario));
   S = ses.map(s => ({
-    id: s.id_sesion, u: s.id_usuario, n: s.nombre, pl: s.id_plantilla,
+    id: s.id_sesion, u: s.id_usuario, n: s.nombre, pl: s.id_plantilla, obj: s.id_objetivo,
     t: new Date(`${s.fecha}T${s.hora_inicio || '12:00:00'}`).getTime(), dur: s.duracion_min || 0, bw: s.peso_corporal_kg != null ? +s.peso_corporal_kg : null,
     series: (bySes[s.id_sesion] || []).filter(x => EXID[x.id_ejercicio]).map(x => ({ ex: EXID[x.id_ejercicio].n, w: +x.peso_kg, r: x.repeticiones, tipo: x.tipo === 'Calentamiento' ? 'C' : 'E', rpe: x.rpe })),
     likes: lk[s.id_sesion] || new Set()
@@ -330,15 +333,54 @@ function vRangos() {
   }).join('')}</div>` : `<div class="empty">${sel ? 'Sin marcas en este músculo todavía.' : 'Todavía no hay marcas. Termina una sesión para empezar a subir de rango.'}</div>`}</section>`;
 }
 
+/* OBJETIVOS DE ENTRENAMIENTO (ACSM 2009, NSCA) */
+const objDe = id => OBJID[id] || OBJ.find(o => o.n === 'Hipertrofia') || OBJ[0];
+const repsObj = o => Math.round((o.rmin + o.rmax) / 2);
+const r25 = v => Math.round(v / 2.5) * 2.5;
+const rir = rpe => 10 - rpe;
+function sugerido(n, o) { // peso propuesto a partir de tu 1RM estimado y el % del objetivo
+  const e = EX[n], m = marks(YO)[n]; if (!e || !m || !m.v || corporal(e)) return null;
+  const pct = (o.pmin + o.pmax) / 2; return { w: Math.max(0, r25(m.v * pct / 100)), pct: Math.round(pct) };
+}
+const paramsObj = o => `<div class="grid3 params"><div class="stat"><b>${o.rmin}–${o.rmax}</b><span>repeticiones</span></div><div class="stat"><b>${o.pmin}–${o.pmax}<small> %</small></b><span>de tu 1RM</span></div><div class="stat"><b>${o.s}</b><span>series</span></div><div class="stat"><b>${o.desc >= 120 ? (o.desc / 60).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + '<small> min</small>' : o.desc + '<small> s</small>'}</b><span>descanso</span></div><div class="stat"><b>${o.rpemin}–${o.rpemax}</b><span>RPE · RIR ${rir(o.rpemax)}–${rir(o.rpemin)}</span></div></div>`;
+const chipsObj = (sel, attr) => `<div class="chips" role="group" aria-label="Objetivo">${OBJ.map(o => `<button class="chip" type="button" data-${attr}="${o.id}" aria-pressed="${o.id === sel}">${esc(o.n)}</button>`).join('')}</div>`;
+function vObjetivos() {
+  return `<button class="back" type="button" data-close>← Volver</button><h1 style="margin:6px 0 4px">Objetivos</h1>
+  <p class="small mut" style="margin:0 0 14px">Cómo enfocar el entrenamiento según lo que buscas. Valores de las recomendaciones del ACSM (2009) y la NSCA para personas con algo de experiencia.</p>
+  ${OBJ.map(o => `<section class="card cut"><h2>${esc(o.n)}</h2>${paramsObj(o)}<p class="small" style="margin:10px 0 0;line-height:1.5">${esc(o.d)}</p></section>`).join('')}
+  <button class="btn full" type="button" data-ayuda="rpe">¿Qué es el RPE y el RIR?</button>`;
+}
+function vPanel() {
+  const p = st.panel;
+  if (p.tipo === 'rpe') return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
+   <h2 id="pt">RPE y RIR</h2><p class="small" style="margin:0 0 10px;line-height:1.5">El <b>RPE</b> (esfuerzo percibido) puntúa del 1 al 10 lo dura que ha sido una serie. En fuerza se lee con el <b>RIR</b>: las repeticiones que te quedaban en reserva antes del fallo.</p>
+   <div class="list rpetabla">${[[10, '0', 'No podías hacer ni una más'], [9, '1', 'Te quedaba 1 repetición'], [8, '2', 'Te quedaban 2'], [7, '3', 'Te quedaban 3, la barra aún va rápida'], [6, '4 o más', 'Esfuerzo moderado, técnica cómoda']].map(([a, b, c]) => `<div class="item"><b class="rpev">${a}</b><span class="grow"><h3>RIR ${b}</h3><span class="small mut">${c}</span></span></div>`).join('')}</div>
+   <p class="small mut" style="margin:10px 0 14px">Cada objetivo marca un RPE: entrenar cerca del fallo (RPE 8–9) da más estímulo pero también más fatiga. Escala de RIR de Zourdos y colaboradores (2016).</p>
+   <button class="btn full" type="button" data-cerrarpanel>Cerrar</button></div>`;
+  if (p.tipo === 'empezar') {
+    const o = objDe(p.o), pl = p.p, mismo = pl && pl.o === o.id;
+    const ej = pl ? pl.e.slice(0, 3).map(x => { const sg = sugerido(x.n, o); return sg ? `<li>${esc(x.n)}: <b>${kg(sg.w)}</b> <span class="mut">(${sg.pct} % de tu 1RM)</span></li>` : ''; }).filter(Boolean) : [];
+    return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
+   <div class="eyebrow">Antes de empezar</div><h2 id="pt" style="margin:2px 0 10px">${esc(pl ? pl.n : 'Sesión libre')}</h2>
+   <p class="small mut" style="margin:0 0 6px">¿Qué objetivo buscas hoy?</p>${chipsObj(o.id, 'pobj')}
+   ${paramsObj(o)}
+   <p class="small" style="margin:10px 0;line-height:1.5">${esc(o.d)}</p>
+   ${pl ? `<p class="small mut" style="margin:0 0 8px">${mismo ? 'Es el objetivo de esta plantilla: se usan sus series, repeticiones y descansos.' : `Se aplicará a los ${pl.e.length} ejercicios: ${o.s} series de ${repsObj(o)} repeticiones y ${o.desc} s de descanso.`} El peso se propone con tu 1RM estimado.</p>` : ''}
+   ${ej.length ? `<ul class="small sug">${ej.join('')}</ul>` : ''}
+   <button class="btn pri full" type="button" data-empezar>Empezar sesión</button></div>`;
+  }
+  return '';
+}
+
 /* ENTRENAR */
 function vEntrenar() {
   const ps = st.seg === 'vynt' ? VYNT_PL : MINE;
-  return `<div class="top"><div><div class="eyebrow">Entrenar</div><h1>Elige rutina</h1></div><button class="btn sm" type="button" data-open="buscar">Ejercicios</button></div>
+  return `<div class="top"><div><div class="eyebrow">Entrenar</div><h1>Elige rutina</h1></div><div class="row" style="gap:6px"><button class="btn sm" type="button" data-open="objetivos">Objetivos</button><button class="btn sm" type="button" data-open="buscar">Ejercicios</button></div></div>
   <div class="seg" role="group" aria-label="Rutinas"><button type="button" data-seg="vynt" aria-pressed="${st.seg === 'vynt'}">Rutinas VYNT</button><button type="button" data-seg="mias" aria-pressed="${st.seg === 'mias'}">Mis plantillas</button></div>
   ${st.seg === 'mias' ? `<div class="grid2" style="margin-bottom:12px"><button class="btn" type="button" data-open="crear">+ Crear plantilla</button><button class="btn" type="button" data-libre>Sesión libre</button></div>${ps.length ? '' : '<div class="empty" style="margin-bottom:12px">Aún no tienes plantillas. Crea una o haz una sesión libre: se guardará como plantilla al terminarla.</div>'}` : ''}
   ${ps.map((p, i) => {
     const ms = [...new Set(p.e.map(x => EX[x.n].p))].slice(0, 4); return `<section class="card cut"><div class="row between"><h2 style="margin:0">${esc(p.n)}</h2><span class="eyebrow">${p.e.length} ejercicios</span></div>
-   <div style="margin:8px 0 10px">${ms.map(m => `<span class="tag">${esc(m)}</span>`).join('')}</div>
+   <div style="margin:8px 0 10px"><span class="tag objtag">${esc(objDe(p.o).n)}</span>${ms.map(m => `<span class="tag">${esc(m)}</span>`).join('')}</div>
    <p class="small mut" style="margin:0 0 10px">${p.e.map(x => esc(x.n)).join(' · ')}</p>
    <div class="row"><button class="btn pri sm" type="button" data-start="${st.seg}:${i}">Empezar</button>${st.seg === 'mias' ? `<button class="btn sm" type="button" data-edit="${i}">Editar</button>` : ''}</div></section>`;
   }).join('')}`;
@@ -393,6 +435,8 @@ let draft = null;
 function vCrear() {
   return `<button class="back" type="button" data-close>← Cancelar</button><h1 style="margin:6px 0 12px">${draft.id == null ? 'Nueva plantilla' : 'Editar plantilla'}</h1>
   <label class="eyebrow" for="pn">Nombre</label><input class="txt" id="pn" value="${esc(draft.n)}" placeholder="Pecho y tríceps" maxlength="60" style="margin:4px 0 14px">
+  <p class="eyebrow" style="margin:0 0 6px">Objetivo</p>${chipsObj(draft.o, 'dobj')}
+  <section class="card" style="padding:12px">${paramsObj(objDe(draft.o))}${draft.e.length ? `<button class="btn sm full" type="button" data-aplicarobj style="margin-top:10px">Aplicar a todos los ejercicios</button>` : ''}</section>
   ${draft.e.length ? draft.e.map((x, i) => `<section class="card"><div class="row between"><h3>${esc(x.n)}</h3><button class="btn sm ghost" type="button" data-rm="${i}" aria-label="Quitar ${esc(x.n)}">✕</button></div>
    <div class="grid3" style="margin-top:8px"><label class="small mut">Series<input class="num" type="number" min="1" max="10" data-f="s" data-i="${i}" value="${x.s}"></label><label class="small mut">Reps<input class="num" type="number" min="1" max="50" data-f="r" data-i="${i}" value="${x.r}"></label><label class="small mut">Descanso (s)<input class="num" type="number" min="0" max="600" step="15" data-f="d" data-i="${i}" value="${x.d}"></label></div></section>`).join('') : '<div class="empty" style="margin-bottom:12px">Añade al menos un ejercicio.</div>'}
   <button class="btn full" type="button" data-open="pick" style="margin-bottom:10px">+ Añadir ejercicio</button>
@@ -404,9 +448,9 @@ async function guardarPlantilla() {
   const n = draft.n, rows = id => draft.e.map((x, i) => ({ id_plantilla: id, id_ejercicio: EX[x.n].id, orden: i + 1, series_objetivo: Math.min(10, Math.max(1, x.s | 0)), repeticiones_objetivo: Math.min(50, Math.max(1, x.r | 0)), descanso_seg: Math.min(600, Math.max(0, x.d | 0)) }));
   let id = draft.id;
   if (id == null) {
-    id = ok(await sb.from('plantilla').insert({ nombre: n, id_usuario: YO }).select('id_plantilla').single()).id_plantilla;
+    id = ok(await sb.from('plantilla').insert({ nombre: n, id_usuario: YO, id_objetivo: draft.o }).select('id_plantilla').single()).id_plantilla;
   } else {
-    ok(await sb.from('plantilla').update({ nombre: n }).eq('id_plantilla', id));
+    ok(await sb.from('plantilla').update({ nombre: n, id_objetivo: draft.o }).eq('id_plantilla', id));
     ok(await sb.from('incluye').delete().eq('id_plantilla', id));
   }
   ok(await sb.from('incluye').insert(rows(id)));
@@ -417,15 +461,18 @@ async function guardarPlantilla() {
 /* SESIÓN EN DIRECTO */
 const LIVE_KEY = () => 'vynt-sesion-' + YO;
 function guardarLive() { lsSet(LIVE_KEY(), st.live); }
-function itemDe(n, s, r, d) {
+function itemDe(n, s, r, d, o) {
   const mk = marks(YO);
   const prev = [...S].reverse().find(x => x.u === YO && x.series.some(y => y.ex === n && y.tipo === 'E'));
   const ps = prev ? prev.series.filter(x => x.ex === n && x.tipo === 'E') : []; const last = ps[ps.length - 1];
-  return { n, d, sets: Array.from({ length: s }, () => ({ w: last ? last.w : 0, r: last ? last.r : r, tipo: 'E', rpe: '', done: false })), prev: last ? `${kg(last.w)} × ${last.r}` : '—', best: mk[n] ? mk[n].v : 0 };
+  const sg = o ? sugerido(n, o) : null;
+  return { n, d, sets: Array.from({ length: s }, () => ({ w: sg ? sg.w : last ? last.w : 0, r, tipo: 'E', rpe: '', done: false })), prev: last ? `${kg(last.w)} × ${last.r}` : '—', best: mk[n] ? mk[n].v : 0, sug: sg };
 }
-function startLive(p) {
+function startLive(p, oid) {
   if (st.live) { st.pendingStart = p; if (!confirmarDescartar()) return; st.pendingStart = undefined; }
-  st.live = { n: p ? p.n : 'Sesión libre', pl: p ? p.id : null, t0: Date.now(), items: p ? p.e.map(it => itemDe(it.n, it.s, it.r, it.d)) : [] };
+  const o = objDe(oid ?? (p && p.o)), mismo = p && p.o === o.id;
+  st.panel = null;
+  st.live = { n: p ? p.n : 'Sesión libre', pl: p ? p.id : null, obj: o.id, t0: Date.now(), items: p ? p.e.map(it => mismo ? itemDe(it.n, it.s, it.r, it.d, o) : itemDe(it.n, o.s, repsObj(o), o.desc, o)) : [] };
   st.sheet = null; guardarLive(); render(); $('scr').scrollTop = 0;
 }
 function confirmarDescartar() {
@@ -435,11 +482,13 @@ function confirmarDescartar() {
 }
 function vLive() {
   const L = st.live; const el = Math.floor((Date.now() - L.t0) / 60000);
-  return `<div class="top"><div><div class="eyebrow">En curso · ${el} min</div><h1>${esc(L.n)}</h1></div><button class="btn pri sm" type="button" data-finish ${st.busy ? 'disabled' : ''}>${st.busy ? 'Guardando…' : 'Terminar'}</button></div>
+  const o = objDe(L.obj);
+  return `<div class="top"><div><div class="eyebrow">En curso · ${el} min · ${esc(o.n)}</div><h1>${esc(L.n)}</h1></div><button class="btn pri sm" type="button" data-finish ${st.busy ? 'disabled' : ''}>${st.busy ? 'Guardando…' : 'Terminar'}</button></div>
   ${L.items.length ? '' : '<div class="empty" style="margin-bottom:12px">Añade el primer ejercicio para empezar.</div>'}
   ${L.items.map((it, i) => `<section class="card cut"><div class="row between"><button class="back" type="button" data-ex="${esc(it.n)}" style="color:var(--ink);font-size:17px">${esc(it.n)} ›</button><button class="btn sm ghost" type="button" data-rmit="${i}" aria-label="Quitar ${esc(it.n)}">✕</button></div>
-   <p class="small mut" style="margin:0 0 8px">Anterior: ${esc(it.prev)}${it.best ? ` · Récord ${kg(it.best)}` : ''} · Descanso ${it.d}s</p>
-   <div class="setrow sethead"><span>#</span><span>Tipo</span><span>Kg</span><span>Reps</span><span>RPE</span><span></span><span></span></div>
+   <p class="small mut" style="margin:0 0 2px">Objetivo: ${o.rmin}–${o.rmax} reps · RPE ${o.rpemin}–${o.rpemax} · Descanso ${it.d}s</p>
+   <p class="small mut" style="margin:0 0 8px">${it.sug ? `Sugerido: <b style="color:var(--lima)">${kg(it.sug.w)}</b> (${it.sug.pct} % de tu 1RM) · ` : ''}Anterior: ${esc(it.prev)}${it.best ? ` · Récord ${kg(it.best)}` : ''}</p>
+   <div class="setrow sethead"><span>#</span><span>Tipo</span><span>Kg</span><span>Reps</span><span><button class="ayuda" type="button" data-ayuda="rpe" aria-label="Qué es el RPE">RPE ?</button></span><span></span><span></span></div>
    ${it.sets.map((s, j) => `<div class="setrow${s.done ? ' done' : ''}"><b>${j + 1}</b>
     <button class="tipo${s.tipo === 'C' ? ' c' : ''}" type="button" data-tipo="${i}:${j}" aria-label="Tipo de serie: ${s.tipo === 'C' ? 'calentamiento' : 'efectiva'}">${s.tipo === 'C' ? 'CAL' : 'EFE'}</button>
     <input class="num" type="number" inputmode="decimal" step="2.5" min="0" data-w="${i}:${j}" value="${s.w}" aria-label="Kilos serie ${j + 1}">
@@ -461,14 +510,14 @@ async function finishLive() {
     const before = ranks(YO), mkB = marks(YO);
     const t0 = new Date(L.t0), dur = Math.max(1, Math.round((Date.now() - L.t0) / 60000));
     const series = []; hechas.forEach(({ it, sets }) => sets.forEach(s => series.push({ ex: it.n, w: +s.w, r: +s.r, tipo: s.tipo, rpe: s.rpe ? +s.rpe : null })));
-    const ses = { n: L.n, t: L.t0, dur, series, likes: new Set(), u: YO, bw: +ME.peso_corporal_kg || null };
+    const ses = { n: L.n, t: L.t0, dur, series, likes: new Set(), u: YO, bw: +ME.peso_corporal_kg || null, obj: L.obj };
     let pl = L.pl;
     if (pl == null) { // sesión libre: al registrarla se registra también su plantilla
       const nombre = `${L.n} ${t0.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`;
-      pl = ok(await sb.from('plantilla').insert({ nombre, id_usuario: YO }).select('id_plantilla').single()).id_plantilla;
+      pl = ok(await sb.from('plantilla').insert({ nombre, id_usuario: YO, id_objetivo: L.obj || objDe().id }).select('id_plantilla').single()).id_plantilla;
       ok(await sb.from('incluye').insert(hechas.map(({ it, sets }, i) => ({ id_plantilla: pl, id_ejercicio: EX[it.n].id, orden: i + 1, series_objetivo: Math.min(10, sets.length), repeticiones_objetivo: Math.max(1, Math.min(50, sets[0].r | 0)), descanso_seg: it.d }))));
     }
-    const row = ok(await sb.from('sesion').insert({ nombre: L.n, fecha: ymd(t0), hora_inicio: hms(t0), duracion_min: dur, volumen_total_kg: Math.round(vol(ses) * 10) / 10, peso_corporal_kg: +ME.peso_corporal_kg || null, id_usuario: YO, id_plantilla: pl }).select('id_sesion').single());
+    const row = ok(await sb.from('sesion').insert({ nombre: L.n, fecha: ymd(t0), hora_inicio: hms(t0), duracion_min: dur, volumen_total_kg: Math.round(vol(ses) * 10) / 10, peso_corporal_kg: +ME.peso_corporal_kg || null, id_objetivo: L.obj || objDe().id, id_usuario: YO, id_plantilla: pl }).select('id_sesion').single());
     const num = {};
     const rows = series.map(x => ({ id_sesion: row.id_sesion, id_ejercicio: EX[x.ex].id, numero_serie: (num[x.ex] = (num[x.ex] || 0) + 1), peso_kg: x.w, repeticiones: x.r, tipo: x.tipo === 'C' ? 'Calentamiento' : 'Efectiva', rpe: x.rpe }));
     const ins = await sb.from('serie').insert(rows);
@@ -529,7 +578,7 @@ function vRegistro() {
   ${wk.map((v, i) => `<div style="display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:4px"><span class="small" style="text-align:center">${(v / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })}t</span><div style="height:${Math.max(3, v / mx * 90)}%;background:${i === 5 ? 'var(--lima)' : 'var(--verde)'};clip-path:polygon(0 8px,100% 0,100% 100%,0 100%)"></div></div>`).join('')}</div>
   <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:4px">${wk.map((_, i) => `<span class="eyebrow" style="text-align:center">${i === 5 ? 'Esta' : '-' + (5 - i)}</span>`).join('')}</div></section>
   <section class="card"><h2>Progreso</h2><select class="sel" id="prog" aria-label="Ejercicio" style="width:100%;margin-bottom:8px">${done.map(n => `<option ${n === st.prog ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${chart(hist)}<p class="small mut" style="margin:6px 0 0">1RM estimado con la fórmula de Epley.</p></section>
-  <section class="card"><h2>Historial</h2><div class="list">${mias.slice(0, 30).map(s => `<div class="item"><span class="grow"><h3>${esc(s.n)}</h3><span class="small mut">${esc(fdate(s.t))} · ${s.dur} min · ${fmt(vol(s))} kg</span></span><span class="small mut">▲ ${s.likes.size}</span></div>`).join('')}</div></section>`;
+  <section class="card"><h2>Historial</h2><div class="list">${mias.slice(0, 30).map(s => `<div class="item"><span class="grow"><h3>${esc(s.n)}</h3><span class="small mut">${esc(fdate(s.t))} · ${esc(objDe(s.obj).n)} · ${s.dur} min · ${fmt(vol(s))} kg</span></span><span class="small mut">▲ ${s.likes.size}</span></div>`).join('')}</div></section>`;
 }
 
 /* AMIGOS */
@@ -691,7 +740,7 @@ function render() {
   $('scr').hidden = false; $('tabs').hidden = false; $('scr').style.paddingBottom = '';
   nav();
   let h;
-  if (st.sheet) h = { ficha: () => vFicha(st.exn), buscar: vBuscar, crear: vCrear, perfil: vPerfil }[st.sheet]();
+  if (st.sheet) h = { ficha: () => vFicha(st.exn), buscar: vBuscar, crear: vCrear, perfil: vPerfil, objetivos: vObjetivos }[st.sheet]();
   else if (st.live && (st.tab === 'entrenar' || st.liveFocus)) h = vLive();
   else h = { inicio: vInicio, entrenar: vEntrenar, rangos: vRangos, registro: vRegistro, amigos: vAmigos }[st.tab]();
   $('scr').innerHTML = h;
@@ -701,7 +750,8 @@ function render() {
   if (st.celeb) $('app').insertAdjacentHTML('beforeend', vCeleb());
   if (st.confirm) $('app').insertAdjacentHTML('beforeend', vConfirm());
   document.querySelectorAll('.velo,.hoja').forEach(x => x.remove());
-  if (st.logro) { $('app').insertAdjacentHTML('beforeend', vLogro(st.logro)); const h = $('hoja'); if (h) { h.querySelector('[data-cerrarlogro].btn').focus({ preventScroll: true }); swipeCerrar(h); } }
+  if (st.panel) { $('app').insertAdjacentHTML('beforeend', vPanel()); const h = $('hoja'); if (h) { const f = h.querySelector('[data-empezar],[data-cerrarpanel].btn'); if (f) f.focus({ preventScroll: true }); swipeCerrar(h); } }
+  else if (st.logro) { $('app').insertAdjacentHTML('beforeend', vLogro(st.logro)); const h = $('hoja'); if (h) { h.querySelector('[data-cerrarlogro].btn').focus({ preventScroll: true }); swipeCerrar(h); } }
   clearInterval(fotoTimer); const f = document.querySelector('.foto');
   if (f) { let k = 0; fotoTimer = setInterval(() => { k = 1 - k; const im = f.querySelectorAll('img'); im[1].style.opacity = k; f.querySelector('.paso').textContent = k ? 'Final' : 'Inicio'; }, 1200); }
   if (st.live) guardarLive();
@@ -710,7 +760,7 @@ function swipeCerrar(h) {
   let y0 = null;
   h.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
   h.addEventListener('touchmove', e => { if (y0 == null) return; const dy = e.touches[0].clientY - y0; if (dy > 0) h.style.transform = `translateY(${dy}px)`; }, { passive: true });
-  h.addEventListener('touchend', e => { const dy = (e.changedTouches[0].clientY - (y0 ?? 0)); y0 = null; if (dy > 70) { st.logro = null; render(); } else h.style.transform = ''; });
+  h.addEventListener('touchend', e => { const dy = (e.changedTouches[0].clientY - (y0 ?? 0)); y0 = null; if (dy > 70) { st.logro = null; st.panel = null; render(); } else h.style.transform = ''; });
 }
 function renderKeep(id) { const el = $(id); const pos = el ? el.selectionStart : null; render(); const n = $(id); if (n && pos != null) { n.focus(); try { n.setSelectionRange(pos, pos); } catch { } } }
 const fmtT = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -729,12 +779,19 @@ function toast(t) { document.querySelectorAll('.toast').forEach(x => x.remove())
 
 /* eventos */
 document.addEventListener('click', async ev => {
-  const b = ev.target.closest('button,[data-m],[data-cerrarlogro]'); if (!b) return; const d = b.dataset;
+  const b = ev.target.closest('button,[data-m],[data-cerrarlogro],[data-cerrarpanel]'); if (!b) return; const d = b.dataset;
   if (d.auth) { st.auth = d.auth; showAuth(); return; }
   if (!YO) return;
   if (d.logro) { st.logro = d.logro; render(); return; }
+  if (d.cerrarpanel !== undefined) { st.panel = null; render(); return; }
+  if (d.ayuda) { st.panel = { tipo: d.ayuda }; render(); return; }
+  if (d.pobj) { st.panel.o = +d.pobj; render(); return; }
+  if (d.empezar !== undefined) { const p = st.panel; startLive(p.p, p.o); return; }
+  if (d.dobj) { draft.n = $('pn').value; draft.o = +d.dobj; render(); return; }
+  if (d.aplicarobj !== undefined) { draft.n = $('pn').value; const o = objDe(draft.o); draft.e.forEach(x => { x.s = o.s; x.r = repsObj(o); x.d = o.desc; }); render(); toast(`Aplicado: ${o.s} × ${repsObj(o)}, ${o.desc} s de descanso`); return; }
+  if (d.open === 'objetivos') { st.sheet = 'objetivos'; render(); $('scr').scrollTop = 0; return; }
   if (d.cerrarlogro !== undefined) { st.logro = null; render(); return; }
-  if (d.tab) { st.logro = null; go(d.tab); return; }
+  if (d.tab) { st.logro = null; st.panel = null; go(d.tab); return; }
   if (d.go) { go(d.go); return; }
   if (d.who) { st.who = d.who; st.mus = null; render(); return; }
   if (d.m && b.closest('.tap')) { st.mus = st.mus === d.m ? null : d.m; render(); return; }
@@ -745,12 +802,12 @@ document.addEventListener('click', async ev => {
   if (d.open === 'buscar') { bq.pick = null; st.prevSheet = null; st.sheet = 'buscar'; render(); return; }
   if (d.open === 'perfil') { st.mapaDraft = null; st.sheet = 'perfil'; render(); return; }
   if (d.mapa) { const f = $('fperfil'); const keep = f ? Object.fromEntries(new FormData(f)) : null; st.mapaDraft = d.mapa; render(); if (keep) { const n = $('fperfil'); Object.entries(keep).forEach(([k, v]) => { if (n.elements[k]) n.elements[k].value = v; }); } return; }
-  if (d.open === 'crear') { draft = { n: '', e: [], id: null }; st.sheet = 'crear'; render(); return; }
+  if (d.open === 'crear') { draft = { n: '', e: [], id: null, o: objDe().id }; st.sheet = 'crear'; render(); return; }
   if (d.open === 'pick') { draft.n = $('pn').value; bq.pick = 'plant'; st.sheet = 'buscar'; render(); $('scr').scrollTop = 0; return; }
   if (d.open === 'pickLive') { bq.pick = 'live'; st.sheet = 'buscar'; render(); $('scr').scrollTop = 0; return; }
-  if (d.add) { const e = EX[d.add]; if (bq.pick === 'plant') { draft.e.push({ n: e.n, s: 3, r: 10, d: e.t === 'Compuesto' ? 150 : 75 }); st.sheet = 'crear'; } else { st.live.items.push(itemDe(e.n, 3, 10, e.t === 'Compuesto' ? 150 : 75)); st.sheet = null; } bq.pick = null; render(); return; }
+  if (d.add) { const e = EX[d.add]; if (bq.pick === 'plant') { const o = objDe(draft.o); draft.e.push({ n: e.n, s: o.s, r: repsObj(o), d: o.desc }); st.sheet = 'crear'; } else { const o = objDe(st.live.obj); st.live.items.push(itemDe(e.n, o.s, repsObj(o), o.desc, o)); st.sheet = null; } bq.pick = null; render(); return; }
   if (d.bg !== undefined) { bq.g = d.bg; render(); return; }
-  if (d.edit !== undefined) { const p = MINE[+d.edit]; draft = { n: p.n, e: p.e.map(x => ({ ...x })), id: p.id }; st.sheet = 'crear'; render(); return; }
+  if (d.edit !== undefined) { const p = MINE[+d.edit]; draft = { n: p.n, e: p.e.map(x => ({ ...x })), id: p.id, o: p.o }; st.sheet = 'crear'; render(); return; }
   if (d.rm !== undefined) { draft.n = $('pn').value; draft.e.splice(+d.rm, 1); render(); return; }
   if (d.save !== undefined) {
     draft.n = $('pn').value.trim(); if (!draft.n) { $('perr').textContent = 'Ponle un nombre a la plantilla.'; return; } if (!draft.e.length) { $('perr').textContent = 'Añade al menos un ejercicio.'; return; }
@@ -763,8 +820,8 @@ document.addEventListener('click', async ev => {
     if (error) { toast(error.code === '23503' ? 'No se puede borrar: ya tiene sesiones registradas.' : 'No se pudo borrar.'); return; }
     await recargarPlantillas(); st.sheet = null; toast('Plantilla borrada'); render(); return;
   }
-  if (d.start) { const [k, i] = d.start.split(':'); startLive(k === 'vynt' ? VYNT_PL[+i] : MINE[+i]); return; }
-  if (d.libre !== undefined) { startLive(null); return; }
+  if (d.start) { const [k, i] = d.start.split(':'); const p = k === 'vynt' ? VYNT_PL[+i] : MINE[+i]; st.panel = { tipo: 'empezar', p, o: p.o }; render(); return; }
+  if (d.libre !== undefined) { st.panel = { tipo: 'empezar', p: null, o: objDe().id }; render(); return; }
   if (d.tipo) { const [i, j] = ij(d.tipo); const s = st.live.items[i].sets[j]; s.tipo = s.tipo === 'C' ? 'E' : 'C'; render(); return; }
   if (d.addset !== undefined) { const it = st.live.items[+d.addset]; const l = it.sets[it.sets.length - 1] || { w: 0, r: 10 }; it.sets.push({ w: l.w, r: l.r, tipo: 'E', rpe: '', done: false }); render(); return; }
   if (d.delset) { const [i, j] = ij(d.delset); st.live.items[i].sets.splice(j, 1); render(); return; }
@@ -855,4 +912,4 @@ sb.auth.onAuthStateChange((event, session) => {
   else { YO = null; ME = null; S = []; U = []; st.live = null; st.sheet = null; st.tab = 'inicio'; if (st.auth === 'sent') st.auth = 'in'; setTimeout(showAuth); }
 });
 setInterval(() => { if (st.live && !st.sheet && st.tab === 'entrenar' && !document.activeElement?.matches('input,select')) { const e = document.querySelector('.top .eyebrow'); if (e) e.textContent = `En curso · ${Math.floor((Date.now() - st.live.t0) / 60000)} min`; } }, 30000);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && st.logro) { st.logro = null; render(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && (st.logro || st.panel)) { st.logro = null; st.panel = null; render(); } });
