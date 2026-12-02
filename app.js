@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=14';
+import { FORMAS } from './formas.js?v=15';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -83,10 +83,12 @@ async function recargarPlantillas() {
   plantillas(plants, incl);
 }
 
+const SES_COLS = 'id_sesion,nombre,fecha,hora_inicio,duracion_min,volumen_total_kg,id_usuario,id_plantilla,id_objetivo';
 async function cargarUsuario() {
-  let me = ok(await sb.from('usuario').select('*').eq('id_usuario', YO).maybeSingle());
+  let me = (ok(await sb.rpc('mi_perfil')) || [])[0];
   if (!me) { // por si la cuenta se creó antes del disparador
-    me = ok(await sb.from('usuario').insert({ id_usuario: YO, nombre: 'Atleta' }).select().single());
+    ok(await sb.from('usuario').insert({ id_usuario: YO, nombre: 'Atleta' }));
+    me = (ok(await sb.rpc('mi_perfil')) || [])[0];
   }
   ME = me;
   AM = ok(await sb.from('es_amigo_de').select('*'));
@@ -102,8 +104,10 @@ async function cargarUsuario() {
   const desde = ymd(new Date(Date.now() - 42 * DAY));
   const amIds = U.slice(1).map(u => u.id);
   const [mias, suyas] = await Promise.all([
-    all(() => sb.from('sesion').select('*').eq('id_usuario', YO).order('id_sesion')),
-    amIds.length ? all(() => sb.from('sesion').select('*').in('id_usuario', amIds).gte('fecha', desde).order('id_sesion')) : []]);
+    all(() => sb.from('sesion').select(SES_COLS).eq('id_usuario', YO).order('id_sesion')),
+    amIds.length ? all(() => sb.from('sesion').select(SES_COLS).in('id_usuario', amIds).gte('fecha', desde).order('id_sesion')) : []]);
+  const pesos = {}; (ok(await sb.rpc('mis_pesos')) || []).forEach(p => pesos[p.id_sesion] = p.peso_corporal_kg);
+  mias.forEach(s => s.peso_corporal_kg = pesos[s.id_sesion] ?? null);
   const ses = [...mias, ...suyas];
   const ids = ses.map(s => s.id_sesion);
   const series = [], likes = [];
@@ -426,6 +430,23 @@ function vPanel() {
    <div class="list rpetabla">${[[10, '0', 'No podías hacer ni una más'], [9, '1', 'Te quedaba 1 repetición'], [8, '2', 'Te quedaban 2'], [7, '3', 'Te quedaban 3, la barra aún va rápida'], [6, '4 o más', 'Esfuerzo moderado, técnica cómoda']].map(([a, b, c]) => `<div class="item"><b class="rpev">${a}</b><span class="grow"><h3>RIR ${b}</h3><span class="small mut">${c}</span></span></div>`).join('')}</div>
    <p class="small mut" style="margin:10px 0 14px">Cada objetivo marca un RPE: entrenar cerca del fallo (RPE 8–9) da más estímulo pero también más fatiga. Escala de RIR de Zourdos y colaboradores (2016).</p>
    <button class="btn full" type="button" data-cerrarpanel>Cerrar</button></div>`;
+  if (p.tipo === 'borrar') {
+    return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
+   <div class="eyebrow" style="color:var(--rojo)">No se puede deshacer</div><h2 id="pt" style="margin:2px 0 10px">Borrar mi cuenta</h2>
+   <p class="small" style="line-height:1.5;margin:0 0 10px">Se borrarán para siempre tu cuenta, tu perfil, tus sesiones y series, tus plantillas, tus marcas y rangos, tus logros, tus amistades y tus me gusta. Si quieres conservarlos, descarga antes tus datos.</p>
+   <label class="fld"><span class="eyebrow">Escribe BORRAR para confirmar</span><input class="txt" id="confborrar" autocomplete="off"></label>
+   <p class="msg e" id="bmsg"></p>
+   <button class="btn pri full" type="button" data-confirmaborrar style="background:var(--rojo);border-color:var(--rojo);margin-bottom:8px">Borrar mi cuenta para siempre</button>
+   <button class="btn full" type="button" data-cerrarpanel>Cancelar</button></div>`;
+  }
+  if (p.tipo === 'consentimiento') {
+    return `<div class="velo"></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja">
+   <div class="eyebrow">Antes de seguir</div><h2 id="pt" style="margin:2px 0 10px">Tu privacidad</h2>
+   <p class="small" style="line-height:1.5;margin:0 0 10px">VYNT guarda tu peso corporal y tu fecha de nacimiento, que son datos de salud, para ajustar tus rangos. Por ley necesitamos tu consentimiento explícito. Puedes retirarlo cuando quieras borrando tu cuenta.</p>
+   <a href="privacidad" target="_blank" rel="noopener" class="small" style="color:var(--lima);display:block;margin-bottom:12px">Leer la política de privacidad</a>
+   <button class="btn pri full" type="button" data-aceptoconsent style="margin-bottom:8px">Acepto</button>
+   <button class="btn full" type="button" data-noconsent>No acepto (cerrar sesión)</button></div>`;
+  }
   if (p.tipo === 'porque' && p.que === 'planos') {
     return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
    <div class="eyebrow">Biomecánica</div><h2 id="pt" style="margin:2px 0 12px">Cómo leer la ficha técnica</h2>
@@ -796,6 +817,35 @@ async function amistad(accion, id) {
   render();
 }
 
+/* EXPORTAR MIS DATOS (derecho de acceso y portabilidad) */
+async function exportarDatos(btn) {
+  btn.disabled = true; btn.textContent = 'Preparando…';
+  try {
+    const perfil = (ok(await sb.rpc('mi_perfil')) || [])[0];
+    const sesiones = await all(() => sb.from('sesion').select(SES_COLS).eq('id_usuario', YO).order('id_sesion'));
+    const pesos = {}; (ok(await sb.rpc('mis_pesos')) || []).forEach(p => pesos[p.id_sesion] = p.peso_corporal_kg);
+    sesiones.forEach(s => s.peso_corporal_kg = pesos[s.id_sesion] ?? null);
+    const ids = sesiones.map(s => s.id_sesion), series = [];
+    for (const c of chunk(ids, 150)) series.push(...await all(() => sb.from('serie').select('*').in('id_sesion', c)));
+    const plantillas = await all(() => sb.from('plantilla').select('*').eq('id_usuario', YO));
+    const incl = plantillas.length ? await all(() => sb.from('incluye').select('*').in('id_plantilla', plantillas.map(p => p.id_plantilla))) : [];
+    const [amistades, megusta, logros, marcas, marcasMusculo] = await Promise.all([
+      all(() => sb.from('es_amigo_de').select('*')), all(() => sb.from('le_gusta').select('*').eq('id_usuario', YO)),
+      all(() => sb.from('obtiene').select('*').eq('id_usuario', YO)), all(() => sb.from('logra').select('*').eq('id_usuario', YO)),
+      all(() => sb.from('alcanza').select('*').eq('id_usuario', YO))]);
+    const { data: { user } } = await sb.auth.getUser();
+    const datos = { exportado: new Date().toISOString(), app: 'VYNT', cuenta: { correo: user?.email, creada: user?.created_at }, perfil,
+      plantillas: plantillas.map(p => ({ ...p, ejercicios: incl.filter(i => i.id_plantilla === p.id_plantilla).map(i => ({ ...i, ejercicio: EXID[i.id_ejercicio]?.n })) })),
+      sesiones: sesiones.map(s => ({ ...s, series: series.filter(x => x.id_sesion === s.id_sesion).map(x => ({ ...x, ejercicio: EXID[x.id_ejercicio]?.n })) })),
+      amistades, me_gusta_dados: megusta, logros: logros.map(l => ({ ...l, logro: LOGROS.find(x => x.id === l.id_logro)?.n })),
+      mejores_marcas: marcas.map(m => ({ ...m, ejercicio: EXID[m.id_ejercicio]?.n })), marcas_por_musculo: marcasMusculo };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = `vynt-mis-datos-${ymd(new Date())}.json`; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000); toast('Datos descargados');
+  } catch (e) { console.error(e); toast('No se pudieron descargar los datos.'); }
+  btn.disabled = false; btn.textContent = 'Descargar mis datos';
+}
+
 /* PERFIL */
 function vPerfil() {
   return `<button class="back" type="button" data-close>← Volver</button><h1 style="margin:6px 0 14px">Tu perfil</h1>
@@ -813,6 +863,15 @@ function vPerfil() {
    <p class="small mut" style="margin:0 0 10px">Tus rangos se ajustan a tu sexo, tu peso corporal y tu edad. Cada sesión guarda el peso que tenías ese día, así que actualiza tu peso cuando cambie. "Otro" y "Sin indicar" usan la tabla de hombre.</p>
    <p class="msg" id="pmsg"></p>
    <button class="btn pri full" type="submit">Guardar</button></form>
+  <section class="card cut"><h2>Seguridad</h2>
+   <form id="fclave" novalidate><label class="fld"><span class="eyebrow">Nueva contraseña</span><span class="passw"><input class="txt" name="pass" type="password" autocomplete="new-password" minlength="8"><button type="button" class="verpass" data-verpass aria-label="Mostrar contraseña">Ver</button></span></label>${medidor('fz2')}
+   <p class="msg" id="cmsg"></p><button class="btn full" type="submit">Cambiar contraseña</button></form>
+   <button class="btn ghost full" type="button" data-salirtodo style="margin-top:8px">Cerrar sesión en todos los dispositivos</button></section>
+  <section class="card cut"><h2>Privacidad</h2>
+   <p class="small mut" style="margin:0 0 10px">${ME.fecha_consentimiento ? `Diste tu consentimiento el ${esc(new Date(ME.fecha_consentimiento).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }))}.` : 'Aún no has dado tu consentimiento.'} Tus amigos solo ven tu nombre, tus sesiones y tus rangos: nunca tu correo, tu peso ni tu fecha de nacimiento.</p>
+   <a class="btn full" href="privacidad" target="_blank" rel="noopener" style="margin-bottom:8px;text-align:center">Ver la política de privacidad</a>
+   <button class="btn full" type="button" data-exportar style="margin-bottom:8px">Descargar mis datos</button>
+   <button class="btn ghost full" type="button" data-borrarcuenta style="color:var(--rojo)">Borrar mi cuenta</button></section>
   <button class="btn full" type="button" data-salir>Cerrar sesión</button>`;
 }
 
@@ -825,25 +884,40 @@ function vAuth() {
   else f = `<form id="fauth" novalidate>
    ${m === 'up' ? `<label class="fld"><span class="eyebrow">Nombre</span><input class="txt" name="nombre" required maxlength="40" autocomplete="name"></label>` : ''}
    ${m !== 'reset' ? `<label class="fld"><span class="eyebrow">Correo</span><input class="txt" name="email" type="email" required autocomplete="email"></label>` : ''}
-   ${m !== 'forgot' ? `<label class="fld"><span class="eyebrow">Contraseña</span><input class="txt" name="pass" type="password" required minlength="6" autocomplete="${m === 'in' ? 'current-password' : 'new-password'}"></label>` : ''}
+   ${m !== 'forgot' ? `<label class="fld"><span class="eyebrow">Contraseña</span><span class="passw"><input class="txt" name="pass" type="password" required minlength="8" autocomplete="${m === 'in' ? 'current-password' : 'new-password'}"><button type="button" class="verpass" data-verpass aria-label="Mostrar contraseña">Ver</button></span></label>${m === 'up' || m === 'reset' ? medidor('fz') : ''}` : ''}
    ${m === 'up' ? `<div class="grid2"><label class="fld"><span class="eyebrow">Género</span><select class="sel" name="genero" style="width:100%;min-height:44px"><option>Hombre</option><option>Mujer</option><option>Otro</option></select></label>
    <label class="fld"><span class="eyebrow">Peso (kg)</span><input class="txt" name="peso" type="number" min="20" max="300" step="0.1" inputmode="decimal" required></label></div>
    <label class="fld"><span class="eyebrow">Fecha de nacimiento</span><input class="txt" name="nac" type="date" required></label>
-   <p class="small mut" style="margin:0 0 8px">Tus rangos se ajustan a tu sexo, tu peso y tu edad.</p>` : ''}
+   <p class="small mut" style="margin:0 0 8px">Tus rangos se ajustan a tu sexo, tu peso y tu edad.</p>
+   <label class="interr" style="align-items:flex-start"><input type="checkbox" name="acepto" required><span class="small">He leído la <a href="privacidad" target="_blank" rel="noopener" style="color:var(--lima)">política de privacidad</a> y doy mi consentimiento para que VYNT trate mis datos, incluidos los de salud (peso y edad), para calcular mis rangos.</span></label>` : ''}
    <p class="msg e" id="amsg" role="alert"></p>
    <button class="btn pri full" type="submit">${{ in: 'Entrar', up: 'Crear cuenta', forgot: 'Enviar enlace', reset: 'Guardar contraseña' }[m]}</button></form>
    ${m === 'in' ? `<div class="row between" style="margin-top:8px"><button class="link" type="button" data-auth="up">Crear cuenta</button><button class="link" type="button" data-auth="forgot" style="color:var(--mut)">He olvidado la contraseña</button></div>` : ''}
    ${m === 'up' || m === 'forgot' ? `<button class="link" type="button" data-auth="in" style="margin-top:8px">Ya tengo cuenta</button>` : ''}`;
   return `<div style="min-height:100%;display:flex;flex-direction:column;justify-content:center;padding:24px 6px">
    <h1 class="logo">VYNT</h1><p>Entrena, sube de rango y compite con tus amigos.</p>
-   <section class="card cut" style="padding:18px"><h2>${title}</h2>${f}</section></div>`;
+   <section class="card cut" style="padding:18px"><h2>${title}</h2>${f}</section>
+   <a class="small mut" href="privacidad" target="_blank" rel="noopener" style="text-align:center;margin-top:10px">Política de privacidad</a></div>`;
+}
+function fuerza(p) { // 0-4: longitud, letras, números, mayúsculas/símbolos
+  let n = 0; if (p.length >= 8) n++; if (p.length >= 12) n++; if (/[a-zñ]/i.test(p) && /\d/.test(p)) n++; if (/[A-ZÑ]/.test(p) && /[a-zñ]/.test(p) || /[^\w\s]/.test(p)) n++;
+  return n;
+}
+function claveValida(p) { return p.length >= 8 && /[a-zñ]/i.test(p) && /\d/.test(p); }
+const medidor = id => `<span class="fuerza" id="${id}" aria-live="polite"><span class="pista"><i></i></span><b></b></span>`;
+function pintarFuerza(input) {
+  const box = input.closest('form')?.querySelector('.fuerza'); if (!box) return;
+  const n = input.value ? fuerza(input.value) : 0, txt = ['', 'Débil', 'Mejorable', 'Buena', 'Muy buena'][n];
+  box.querySelector('i').style.width = (n * 25) + '%'; box.querySelector('i').style.background = n <= 1 ? 'var(--rojo)' : n === 2 ? '#D9AE2B' : 'var(--lima)';
+  box.querySelector('b').textContent = input.value ? (claveValida(input.value) ? txt : 'Mínimo 8 caracteres, con letras y números') : '';
 }
 const traducir = msg => {
   const m = String(msg || '');
   if (/Invalid login credentials/i.test(m)) return 'Correo o contraseña incorrectos.';
   if (/Email not confirmed/i.test(m)) return 'Tienes que confirmar tu correo antes de entrar. Busca el email de VYNT (mira también en spam).';
   if (/already registered|already been registered/i.test(m)) return 'Ya existe una cuenta con ese correo.';
-  if (/Password should be at least/i.test(m)) return 'La contraseña debe tener al menos 6 caracteres.';
+  if (/Password should be at least|weak|Password should contain/i.test(m)) return 'La contraseña debe tener al menos 8 caracteres, con letras y números.';
+  if (/same password|different from the old/i.test(m)) return 'La contraseña nueva tiene que ser distinta de la anterior.';
   if (/rate limit|too many/i.test(m)) return 'Demasiados intentos seguidos. Espera unos minutos.';
   if (/valid email|invalid format/i.test(m)) return 'Escribe un correo válido.';
   return 'Algo ha fallado: ' + m;
@@ -855,13 +929,16 @@ async function enviarAuth(form) {
   try {
     const m = st.auth;
     if (m !== 'reset' && !/^\S+@\S+\.\S+$/.test(g('email'))) throw new Error('valid email');
-    if (m !== 'forgot' && g('pass').length < 6) throw new Error('Password should be at least 6');
+    if (m === 'in' && !g('pass')) throw new Error('Invalid login credentials');
+    if ((m === 'up' || m === 'reset') && !claveValida(g('pass'))) throw new Error('Password should be at least 8');
     if (m === 'in') ok(await sb.auth.signInWithPassword({ email: g('email'), password: g('pass') }));
     if (m === 'up') {
       if (!g('nombre')) { msg.textContent = 'Escribe tu nombre.'; btn.disabled = false; return; }
       if (!(+g('peso') >= 20 && +g('peso') <= 300)) { msg.textContent = 'Escribe tu peso corporal: lo usamos para ajustar tus rangos.'; btn.disabled = false; return; }
-      if (!g('nac') || edadEn(g('nac'), Date.now()) < 10 || edadEn(g('nac'), Date.now()) > 100) { msg.textContent = 'Escribe una fecha de nacimiento válida: la edad ajusta tus rangos.'; btn.disabled = false; return; }
-      const data = ok(await sb.auth.signUp({ email: g('email'), password: g('pass'), options: { emailRedirectTo: location.origin, data: { nombre: g('nombre'), genero: g('genero'), peso_corporal_kg: g('peso'), fecha_nacimiento: g('nac') } } }));
+      if (!g('nac') || edadEn(g('nac'), Date.now()) > 100) { msg.textContent = 'Escribe una fecha de nacimiento válida: la edad ajusta tus rangos.'; btn.disabled = false; return; }
+      if (edadEn(g('nac'), Date.now()) < 14) { msg.textContent = 'Para usar VYNT tienes que tener al menos 14 años.'; btn.disabled = false; return; }
+      if (fd.get('acepto') !== 'on') { msg.textContent = 'Para crear la cuenta tienes que aceptar la política de privacidad.'; btn.disabled = false; return; }
+      const data = ok(await sb.auth.signUp({ email: g('email'), password: g('pass'), options: { emailRedirectTo: location.origin, data: { nombre: g('nombre'), genero: g('genero'), peso_corporal_kg: g('peso'), fecha_nacimiento: g('nac'), consentimiento: 'true' } } }));
       if (!data.session) { st.auth = 'sent'; st.authMsg = `Te hemos enviado un correo a ${g('email')} para confirmar la cuenta. Ábrelo y pulsa el enlace; volverás aquí con la sesión iniciada.`; showAuth(); }
     }
     if (m === 'forgot') { ok(await sb.auth.resetPasswordForEmail(g('email'), { redirectTo: location.origin })); st.auth = 'sent'; st.authMsg = 'Si hay una cuenta con ese correo, te llegará un enlace para poner una contraseña nueva.'; showAuth(); }
@@ -937,9 +1014,25 @@ function toast(t) { document.querySelectorAll('.toast').forEach(x => x.remove())
 document.addEventListener('click', async ev => {
   const b = ev.target.closest('button,[data-m],[data-cerrarlogro],[data-cerrarpanel]'); if (!b) return; const d = b.dataset;
   if (d.auth) { st.auth = d.auth; showAuth(); return; }
+  if (d.verpass !== undefined) { const i = b.parentElement.querySelector('input'); const v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.textContent = v ? 'Ocultar' : 'Ver'; b.setAttribute('aria-label', v ? 'Ocultar contraseña' : 'Mostrar contraseña'); return; }
+
   if (!YO) return;
   if (d.logro) { st.logro = d.logro; render(); return; }
-  if (d.cerrarpanel !== undefined) { st.panel = null; render(); return; }
+  if (d.cerrarpanel !== undefined) { if (st.panel && st.panel.tipo === 'consentimiento') return; st.panel = null; render(); return; }
+  if (d.borrarcuenta !== undefined) { st.panel = { tipo: 'borrar' }; render(); return; }
+  if (d.confirmaborrar !== undefined) {
+    if (($('confborrar').value || '').trim().toUpperCase() !== 'BORRAR') { $('bmsg').textContent = 'Escribe BORRAR para confirmar.'; return; }
+    b.disabled = true; const { error } = await sb.rpc('borrar_mi_cuenta');
+    if (error) { $('bmsg').textContent = 'No se pudo borrar la cuenta. Inténtalo otra vez.'; b.disabled = false; return; }
+    lsSet(LIVE_KEY(), null); st.panel = null; await sb.auth.signOut(); toast('Tu cuenta se ha borrado'); return;
+  }
+  if (d.exportar !== undefined) { exportarDatos(b); return; }
+  if (d.salirtodo !== undefined) { await sb.auth.signOut({ scope: 'global' }); return; }
+  if (d.aceptoconsent !== undefined) {
+    const f = new Date().toISOString(); const { error } = await sb.from('usuario').update({ fecha_consentimiento: f }).eq('id_usuario', YO);
+    if (error) { toast('No se pudo guardar. Inténtalo otra vez.'); return; } ME.fecha_consentimiento = f; st.panel = null; render(); return;
+  }
+  if (d.noconsent !== undefined) { st.panel = null; await sb.auth.signOut(); return; }
   if (d.ayuda) { st.panel = { tipo: d.ayuda }; render(); return; }
   if (d.objref) { st.objRef = +d.objref; render(); return; }
   if (d.porque) { st.panel = { tipo: 'porque', que: d.porque }; render(); return; }
@@ -1015,6 +1108,7 @@ document.addEventListener('click', async ev => {
 document.addEventListener('input', ev => {
   const t = ev.target, d = t.dataset;
   if (t.id === 'q') { bq.q = t.value; renderKeep('q'); return; }
+  if (t.name === 'pass' && t.closest('form')?.querySelector('.fuerza')) { pintarFuerza(t); return; }
   if (t.id === 'qa') { fa.q = t.value; buscarAmigos(); renderKeep('qa'); return; }
   if (d.w) { const [i, j] = ij(d.w); st.live.items[i].sets[j].w = Math.max(0, +String(t.value).replace(',', '.') || 0); guardarLive(); return; }
   if (d.r) { const [i, j] = ij(d.r); st.live.items[i].sets[j].r = Math.max(1, Math.round(+t.value) || 1); guardarLive(); return; }
@@ -1030,6 +1124,13 @@ document.addEventListener('change', ev => {
 document.addEventListener('submit', async ev => {
   ev.preventDefault();
   if (ev.target.id === 'fauth') { enviarAuth(ev.target); return; }
+  if (ev.target.id === 'fclave') {
+    const p = String(new FormData(ev.target).get('pass') || ''), msg = $('cmsg');
+    if (!claveValida(p)) { msg.className = 'msg e'; msg.textContent = 'Mínimo 8 caracteres, con letras y números.'; return; }
+    const { error } = await sb.auth.updateUser({ password: p });
+    msg.className = error ? 'msg e' : 'msg ok'; msg.textContent = error ? traducir(error.message) : 'Contraseña cambiada.'; if (!error) ev.target.reset();
+    return;
+  }
   if (ev.target.id === 'fperfil') {
     const fd = new FormData(ev.target), g = k => String(fd.get(k) || '').trim(), msg = $('pmsg');
     if (!g('nombre')) { msg.className = 'msg e'; msg.textContent = 'Escribe tu nombre.'; return; }
@@ -1052,6 +1153,7 @@ async function boot(user) {
     if (!catalogoListo) await cargarCatalogo(); else await recargarPlantillas();
     await cargarUsuario(); ultimaCarga = Date.now();
     const l = lsGet(LIVE_KEY()); if (l && l.items) st.live = l;
+    if (!ME.fecha_consentimiento) st.panel = { tipo: 'consentimiento' };
     render(); quitarSplash();
     guardarLogros().then(nl => { if (nl.length) render(); });
   } catch (e) {
@@ -1072,4 +1174,4 @@ sb.auth.onAuthStateChange((event, session) => {
   else { YO = null; ME = null; S = []; U = []; st.live = null; st.sheet = null; st.tab = 'inicio'; if (st.auth === 'sent') st.auth = 'in'; setTimeout(showAuth); }
 });
 setInterval(() => { if (st.live && !st.sheet && st.tab === 'entrenar' && !document.activeElement?.matches('input,select')) { const e = document.querySelector('.top .eyebrow'); if (e) e.textContent = `En curso · ${Math.floor((Date.now() - st.live.t0) / 60000)} min`; } }, 30000);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && (st.logro || st.panel)) { st.logro = null; st.panel = null; render(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && (st.logro || (st.panel && st.panel.tipo !== 'consentimiento'))) { st.logro = null; st.panel = null; render(); } });
