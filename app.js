@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=19';
+import { FORMAS } from './formas.js?v=20';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -138,6 +138,7 @@ async function cargarUsuario() {
   OBT = new Set(Object.keys(OBTF));
   const { count } = await sb.from('le_gusta').select('id_sesion', { count: 'exact', head: true }).eq('id_usuario', YO);
   LIKES_DADOS = count || 0;
+  await cargarVinculos();
 }
 
 /* rangos */
@@ -370,6 +371,7 @@ function vInicio() {
   const total = S.filter(s => s.u === YO).length;
   return `<div class="top"><div><div class="eyebrow">${esc(fdate(Date.now()))}</div><h1>Hola, ${esc(ME.nombre.split(' ')[0])}</h1></div>
    <div class="row">${rk(r.glob, 'Nivel ' + R[r.glob].n)}<button class="av" type="button" data-open="perfil" style="background:var(--lima);border:0" aria-label="Tu perfil">${esc(ME.nombre[0] || 'V')}</button></div></div>
+  ${invitacionesEntrenador().map(v => `<section class="card cut" style="border-left:3px solid var(--lima)"><div class="eyebrow">Invitación</div><h2 style="margin:2px 0 8px">${esc(v.nombre)} quiere ser tu entrenador/a</h2><button class="btn pri full" type="button" data-verinvent="${v.id_entrenador}">Ver invitación</button></section>`).join('')}
   ${!total ? `<section class="card cut" style="border-color:var(--verde)"><h2>Bienvenido a VYNT</h2><p class="small mut" style="margin:0 0 10px">Elige una rutina en Entrenar, marca tus series y al terminar verás tu cuerpo pintado y tus primeros rangos. Si ya entrenas, haz el test de fuerza y empieza con tus rangos reales.</p><button class="btn full" type="button" data-onb>Guía de inicio y test de fuerza</button></section>` : ''}
   ${ME.genero && ME.peso_corporal_kg && ME.fecha_nacimiento ? '' : `<button type="button" class="card cut" data-open="perfil" style="display:block;width:100%;text-align:left;border-color:var(--oro);color:inherit;font:inherit"><h2 style="color:var(--oro)">Completa tu perfil</h2><p class="small mut" style="margin:0">Tus rangos se ajustan a tu sexo, tu peso corporal y tu edad. Te falta: ${[!ME.genero && 'género', !ME.peso_corporal_kg && 'peso', !ME.fecha_nacimiento && 'fecha de nacimiento'].filter(Boolean).join(', ')}. Toca aquí para añadirlo.</p></button>`}
   <div class="grid3" style="margin-bottom:12px"><div class="stat"><b>${ss.length}</b><span>sesiones · 7 días</span></div><div class="stat"><b>${(ss.reduce((a, s) => a + vol(s), 0) / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })}<small style="font-size:15px"> t</small></b><span>movidas · 7 días</span></div><div class="stat"><b>${recs.length}</b><span>récords · 14 días</span></div></div>
@@ -440,6 +442,16 @@ function vPanel() {
    <label class="fld"><span class="eyebrow">Escribe BORRAR para confirmar</span><input class="txt" id="confborrar" autocomplete="off"></label>
    <p class="msg e" id="bmsg"></p>
    <button class="btn pri full" type="button" data-confirmaborrar style="background:var(--rojo);border-color:var(--rojo);margin-bottom:8px">Borrar mi cuenta para siempre</button>
+   <button class="btn full" type="button" data-cerrarpanel>Cancelar</button></div>`;
+  }
+  if (p.tipo === 'invent') return panelInvitacion(p);
+  if (p.tipo === 'terminar' || p.tipo === 'dejarentrenar') {
+    const v = VIN.find(x => (x.id_entrenador === YO && x.id_alumno === p.id) || (x.id_alumno === YO && x.id_entrenador === p.id));
+    const t = p.tipo === 'dejarentrenar' ? 'Dejar de ser entrenador/a' : !v ? 'Terminar' : v.id_entrenador === YO ? (v.estado === 'pendiente' ? `Cancelar la invitación a ${v.nombre}` : `Dejar de entrenar a ${v.nombre}`) : `Dejar de entrenar con ${v.nombre}`;
+    const d = p.tipo === 'dejarentrenar' ? `Se romperá el vínculo con tus ${misAlumnos().length + invitacionesEnviadas().length} alumnos e invitaciones. Ellos no perderán nada de lo suyo.` : 'Dejaréis de estar vinculados. No se borra ninguna sesión: cada uno conserva sus datos.';
+    return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
+   <h2 id="pt" style="margin:2px 0 10px">${esc(t)}</h2><p class="small" style="line-height:1.5;margin:0 0 14px">${esc(d)}</p>
+   <button class="btn pri full" type="button" data-confirmaterminar style="background:var(--rojo);border-color:var(--rojo);margin-bottom:8px">Confirmar</button>
    <button class="btn full" type="button" data-cerrarpanel>Cancelar</button></div>`;
   }
   if (p.tipo === 'borrarej') {
@@ -839,8 +851,9 @@ function vAmigos() {
   const fr = U.slice(1);
   const n = entrantes().length;
   const head = `<div class="top"><div><div class="eyebrow">${fr.length} ${fr.length === 1 ? 'amigo' : 'amigos'}</div><h1>Amigos</h1></div></div>
-  <div class="seg" role="group" aria-label="Vista"><button type="button" data-feed="act" aria-pressed="${st.feed === 'act'}">Actividad</button><button type="button" data-feed="rank" aria-pressed="${st.feed === 'rank'}">Ranking</button><button type="button" data-feed="gest" aria-pressed="${st.feed === 'gest'}">Gestionar${n ? `<span class="badge">${n}</span>` : ''}</button></div>`;
+  <div class="seg" role="group" aria-label="Vista"><button type="button" data-feed="act" aria-pressed="${st.feed === 'act'}">Actividad</button><button type="button" data-feed="rank" aria-pressed="${st.feed === 'rank'}">Ranking</button><button type="button" data-feed="gest" aria-pressed="${st.feed === 'gest'}">Gestionar${n ? `<span class="badge">${n}</span>` : ''}</button>${ME.es_entrenador ? `<button type="button" data-feed="alu" aria-pressed="${st.feed === 'alu'}">Alumnos</button>` : ''}</div>`;
   if (st.feed === 'gest') return head + vGestion();
+  if (st.feed === 'alu') return head + vAlumnos();
   if (st.feed === 'act') {
     const feed = S.filter(s => s.u !== YO && s.t > Date.now() - 14 * DAY).sort((a, b) => b.t - a.t).slice(0, 25);
     if (!feed.length) return head + `<div class="empty">${fr.length ? 'Tus amigos no han entrenado en los últimos 14 días.' : 'Aún no tienes amigos en VYNT.'}<br><button class="btn sm" type="button" data-feed="gest" style="margin-top:10px">Buscar amigos</button></div>`;
@@ -938,7 +951,7 @@ function vPerfil() {
    <label class="fld"><span class="eyebrow">Género</span><select class="sel" name="genero" style="width:100%;min-height:44px">${['', 'Hombre', 'Mujer', 'Otro'].map(g => `<option value="${g}" ${ME.genero === g || (!ME.genero && !g) ? 'selected' : ''}>${g || 'Sin indicar'}</option>`).join('')}</select></label>
    <div class="fld"><span class="eyebrow">Mapa muscular</span><div class="seg" role="group" aria-label="Mapa muscular" style="margin:0">${['Hombre', 'Mujer'].map(v => `<button type="button" data-mapa="${v}" aria-pressed="${(st.mapaDraft || ME.mapa_muscular) === v}">${v}</button>`).join('')}</div></div>
    <div style="max-width:260px;margin:0 auto 12px">${body(() => '#18501A', { mapa: st.mapaDraft || ME.mapa_muscular, label: 'Vista previa del mapa' })}</div>
-   <div class="fld"><span class="eyebrow">Modo entrenador</span>
+   <div class="fld"><span class="eyebrow">Sugerencias de entrenamiento</span>
     <label class="interr"><input type="checkbox" name="sug" ${ME.mostrar_sugerencias !== false ? 'checked' : ''}><span>Mostrar sugerencias de progresión y calentamiento</span></label>
     <label class="interr"><input type="checkbox" name="pauto" ${ME.progresion_automatica ? 'checked' : ''}><span>Aplicar la progresión automáticamente</span></label>
     <label class="interr"><input type="checkbox" name="cauto" ${ME.calentamiento_automatico ? 'checked' : ''}><span>Añadir el calentamiento automáticamente</span></label></div>
@@ -947,6 +960,7 @@ function vPerfil() {
    <p class="small mut" style="margin:0 0 10px">Tus rangos se ajustan a tu sexo, tu peso corporal y tu edad. Cada sesión guarda el peso que tenías ese día, así que actualiza tu peso cuando cambie. "Otro" y "Sin indicar" usan la tabla de hombre.</p>
    <p class="msg" id="pmsg"></p>
    <button class="btn pri full" type="submit">Guardar</button></form>
+  ${vEntrenadorPerfil()}
   ${vInformeCard()}
   <section class="card cut"><h2>Seguridad</h2>
    <form id="fclave" novalidate><label class="fld"><span class="eyebrow">Nueva contraseña</span><span class="passw"><input class="txt" name="pass" type="password" autocomplete="new-password" minlength="8"><button type="button" class="verpass" data-verpass aria-label="Mostrar contraseña">Ver</button></span></label>${medidor('fz2')}
@@ -1150,20 +1164,22 @@ function datosInforme(k) {
     volumen, volEscala, equilibrio: equil, recs: recs.slice(0, 4)
   };
 }
+async function descargarPdf(bytes, nombre) {
+  const file = new File([bytes], nombre, { type: 'application/pdf' });
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let hecho = false;
+  if (ios && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: nombre }); hecho = true; } catch (e) { if (e.name === 'AbortError') hecho = true; }
+  }
+  if (!hecho) { const url = URL.createObjectURL(file), a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
+}
 async function generarInforme(btn) {
   const k = +$('mesinf').value, txt = btn.textContent;
   btn.disabled = true; btn.textContent = 'Preparando…';
   try {
     const { crearInforme } = await import('./informe.js?v=1');
     const bytes = await crearInforme(datosInforme(k));
-    const nombre = `VYNT-informe-${Math.floor(k / 12)}-${String(k % 12 + 1).padStart(2, '0')}.pdf`;
-    const file = new File([bytes], nombre, { type: 'application/pdf' });
-    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    let hecho = false;
-    if (ios && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: nombre }); hecho = true; } catch (e) { if (e.name === 'AbortError') hecho = true; }
-    }
-    if (!hecho) { const url = URL.createObjectURL(file), a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
+    descargarPdf(bytes, `VYNT-informe-${Math.floor(k / 12)}-${String(k % 12 + 1).padStart(2, '0')}.pdf`);
     toast('Informe listo');
   } catch (e) { console.error(e); toast(navigator.onLine ? 'No se pudo crear el informe. Inténtalo otra vez.' : 'Sin conexión: abre la app con internet una vez para poder crear informes.'); }
   btn.disabled = false; btn.textContent = txt;
@@ -1256,6 +1272,199 @@ async function borrarEj(id) {
   if (S.some(s => s.u === YO && s.series.some(x => x.ex === e.n))) { toast(ERR_EJ.VYNT_USADO); return; }
   try { ok(await sb.rpc('borrar_ejercicio', { p_id: id })); st.panel = null; ejd = null; st.sheet = 'buscar'; bq.pick = null; await recargarTodo(); render(); toast('Ejercicio borrado'); }
   catch (e) { console.error(e); st.panel = null; render(); toast(errEj(e)); }
+}
+
+/* MODO ENTRENADOR · Fase A: ENTRENA (entrenador -> alumnos) */
+let VIN = []; // vínculos: { id_entrenador, id_alumno, nombre, estado, permiso_datos_fisicos, fecha_alta }
+const ALUS = {}; // datos de cada alumno cargados por su entrenador
+const fal = { q: '', res: [], buscando: false };
+const miEntrenador = () => VIN.find(v => v.id_alumno === YO && v.estado === 'aceptada');
+const invitacionesEntrenador = () => VIN.filter(v => v.id_alumno === YO && v.estado === 'pendiente');
+const misAlumnos = () => VIN.filter(v => v.id_entrenador === YO && v.estado === 'aceptada');
+const invitacionesEnviadas = () => VIN.filter(v => v.id_entrenador === YO && v.estado === 'pendiente');
+async function cargarVinculos() { try { VIN = ok(await sb.rpc('mis_vinculos')) || []; } catch (e) { console.warn('vínculos', e); } }
+function aSesiones(rows, series) { // filas de Supabase -> sesiones de la app
+  const by = {}; series.sort((a, b) => a.id_serie - b.id_serie).forEach(x => (by[x.id_sesion] ||= []).push(x));
+  return rows.map(s => ({ id: s.id_sesion, u: s.id_usuario, n: s.nombre, pl: s.id_plantilla, obj: s.id_objetivo, t: new Date(`${s.fecha}T${s.hora_inicio || '12:00:00'}`).getTime(), dur: s.duracion_min || 0, bw: s.peso_corporal_kg != null ? +s.peso_corporal_kg : null,
+    series: (by[s.id_sesion] || []).filter(x => EXID[x.id_ejercicio]).map(x => ({ ex: EXID[x.id_ejercicio].n, w: +x.peso_kg, r: x.repeticiones, tipo: x.tipo === 'Calentamiento' ? 'C' : 'E', rpe: x.rpe })), likes: new Set() })).sort((a, b) => a.t - b.t);
+}
+async function seriesDe(ids) { const out = []; for (const c of chunk(ids, 150)) out.push(...await all(() => sb.from('serie').select('id_sesion,numero_serie,peso_kg,repeticiones,id_ejercicio,tipo,rpe,id_serie').in('id_sesion', c).order('id_serie'))); return out; }
+async function cargarAlumnos() { // resumen de las últimas 4 semanas de todos los alumnos (para los avisos)
+  const ids = misAlumnos().map(v => v.id_alumno); st.alumnosCargando = true;
+  try {
+    if (ids.length) {
+      const desde = ymd(new Date(Date.now() - 28 * DAY));
+      const [perf, ses, rangos] = await Promise.all([
+        all(() => sb.from('usuario').select('id_usuario,nombre,genero,mapa_muscular').in('id_usuario', ids)),
+        all(() => sb.from('sesion').select(SES_COLS).in('id_usuario', ids).gte('fecha', desde).order('id_sesion')),
+        all(() => sb.from('rango_ejercicio_usuario').select('*').in('id_usuario', ids))]);
+      const ser = await seriesDe(ses.map(s => s.id_sesion));
+      if (ser.some(x => !EXID[x.id_ejercicio])) await cargarCatalogo(); // ejercicios propios de los alumnos
+      const todas = aSesiones(ses, ser);
+      ids.forEach(id => {
+        const p = perf.find(x => x.id_usuario === id) || {}, logra = {};
+        rangos.filter(l => l.id_usuario === id).forEach(l => { const x = EXID[l.id_ejercicio]; if (x) logra[x.n] = { v: +l.mejor_peso_kg, aj: +l.mejor_ajustado_kg, o: l.orden - 1, next: +l.kg_para_siguiente || 0 }; });
+        ALUS[id] = { ...(ALUS[id] || {}), id, nombre: p.nombre || VIN.find(v => v.id_alumno === id)?.nombre || 'Alumno', genero: p.genero, mapa: p.mapa_muscular || (p.genero === 'Mujer' ? 'Mujer' : 'Hombre'), ses28: todas.filter(s => s.u === id), logra };
+      });
+    }
+    st.alumnosListos = true;
+  } catch (e) { console.error(e); toast('No se pudieron cargar tus alumnos.'); }
+  st.alumnosCargando = false;
+  if (st.tab === 'amigos' && !document.activeElement?.matches('input')) render();
+}
+async function cargarAlumnoCompleto(id) { // historial completo y, si hay permiso, peso y edad
+  const a = ALUS[id]; if (!a) return; a.cargando = true; render();
+  try {
+    const v = misAlumnos().find(x => x.id_alumno === id);
+    const ses = await all(() => sb.from('sesion').select(SES_COLS).eq('id_usuario', id).order('id_sesion'));
+    const ser = await seriesDe(ses.map(s => s.id_sesion));
+    if (ser.some(x => !EXID[x.id_ejercicio])) await cargarCatalogo();
+    a.datos = null;
+    if (v && v.permiso_datos_fisicos) {
+      const d = (ok(await sb.rpc('datos_alumno', { p_alumno: id })) || [])[0];
+      const pesos = {}; (ok(await sb.rpc('pesos_alumno', { p_alumno: id })) || []).forEach(p => pesos[p.id_sesion] = p.peso_corporal_kg);
+      ses.forEach(s => s.peso_corporal_kg = pesos[s.id_sesion] ?? null);
+      if (d) a.datos = { peso: d.peso_corporal_kg, nac: d.fecha_nacimiento };
+      const obt = await all(() => sb.from('obtiene').select('id_logro,fecha').eq('id_usuario', id));
+      a.obtf = {}; obt.forEach(o => { const l = LOGROS.find(x => x.id === o.id_logro); if (l) a.obtf[l.n] = o.fecha; });
+    }
+    a.full = aSesiones(ses, ser);
+  } catch (e) { console.error(e); toast('No se pudieron cargar los datos del alumno.'); }
+  a.cargando = false; if (st.sheet === 'alumno') render();
+}
+// Calcula con los datos del alumno usando las mismas funciones que para uno mismo
+function conAlumno(id, sesiones, fn) {
+  const g = { YO, ME, S, UID, LOGRA, OBTF }, a = ALUS[id];
+  try {
+    UID = { ...UID, [id]: { id, n: a.nombre, g: a.genero, mapa: a.mapa, c: '#3DBB2E' } };
+    LOGRA = { ...LOGRA, [id]: a.logra || {} }; S = sesiones;
+    if (a.datos) { YO = id; ME = { ...g.ME, id_usuario: id, nombre: a.nombre, genero: a.genero, mapa_muscular: a.mapa, peso_corporal_kg: a.datos.peso, fecha_nacimiento: a.datos.nac }; OBTF = a.obtf || {}; }
+    else ME = { ...g.ME, mapa_muscular: a.mapa };
+    return fn(id);
+  } finally { YO = g.YO; ME = g.ME; S = g.S; UID = g.UID; LOGRA = g.LOGRA; OBTF = g.OBTF; }
+}
+const GRANDES_M = ['Cuádriceps', 'Isquiotibiales', 'Glúteos', 'Dorsales', 'Pecho (total)'];
+function volumenMedio(uid, dias) {
+  const v = {}; MUS.forEach(m => v[zona(m)] = 0);
+  S.filter(s => s.u === uid && s.t > Date.now() - dias * DAY).forEach(s => s.series.forEach(x => {
+    if (x.tipo !== 'E' || !EX[x.ex]) return; const e = EX[x.ex], ms = new Map(); ms.set(zona(e.p), 1); e.s.forEach(m => { const z = zona(m); if (!ms.has(z)) ms.set(z, 0.5); }); ms.forEach((f, z) => v[z] += f);
+  }));
+  Object.keys(v).forEach(z => v[z] /= dias / 7); return v;
+}
+function objetivoPeriodo(uid, dias) { const c = {}; S.filter(s => s.u === uid && s.t > Date.now() - dias * DAY).forEach(s => { const o = objDe(s.obj).id; c[o] = (c[o] || 0) + 1; }); const b = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; return objDe(b ? +b[0] : undefined); }
+function avisosAlumno(id) { // avisos automáticos con sus últimas 4 semanas
+  const a = ALUS[id]; if (!a || !a.ses28) return [];
+  return conAlumno(id, a.ses28, uid => {
+    const L = S.filter(s => s.u === uid), av = [];
+    const ult = L.length ? L[L.length - 1].t : null, dias = ult ? Math.floor((Date.now() - ult) / DAY) : null;
+    if (!L.length) av.push({ n: 3, t: 'Sin entrenar en las últimas 4 semanas' });
+    else if (dias >= 7) av.push({ n: 3, t: `${dias} días sin entrenar` });
+    if (L.length && L.length / 4 < 2) av.push({ n: 2, t: `${num1(L.length / 4)} sesiones por semana (menos de 2)` });
+    if (L.length) {
+      const o = objetivoPeriodo(uid, 28), v = volumenMedio(uid, 28), bajos = GRANDES_M.filter(z => v[z] < o.smin);
+      if (bajos.length) av.push({ n: 1, t: `Poco volumen en ${bajos.slice(0, 3).map(z => z.toLowerCase()).join(', ')}` });
+      equilibrio(uid, Date.now()).filter(p => p.estado === 'des').slice(0, 2).forEach(p => av.push({ n: 1, t: `Desequilibrio ${p.n.toLowerCase()}` }));
+    }
+    return av.sort((x, y) => y.n - x.n);
+  });
+}
+const fechaCorta = t => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
+function vAlumnos() {
+  if (!ME.es_entrenador) return `<section class="card cut"><h2>Modo entrenador</h2><p class="small mut" style="margin:0 0 10px">Actívalo en tu perfil para invitar alumnos y seguir sus entrenamientos.</p><button class="btn full" type="button" data-open="perfil">Ir a mi perfil</button></section>`;
+  if (!st.alumnosListos && !st.alumnosCargando) setTimeout(cargarAlumnos);
+  const al = misAlumnos(), env = invitacionesEnviadas();
+  return `<section class="card cut"><h2>Invitar alumno</h2><p class="small mut" style="margin:0 0 8px">Tu alumno tendrá que aceptar. Verás sus sesiones y sus rangos, y su peso y su edad solo si te da permiso.</p>
+  <input class="txt" id="qal" type="search" placeholder="Escribe un nombre" value="${esc(fal.q)}" aria-label="Buscar alumno por nombre" autocomplete="off">
+  <div class="list" style="margin-top:6px">${fal.q.trim().length < 2 ? '' : fal.buscando ? '<p class="small mut" style="margin:8px 0 0">Buscando…</p>' : fal.res.length ? fal.res.map(u => {
+    const v = VIN.find(x => x.id_entrenador === YO && x.id_alumno === u.id_usuario);
+    return `<div class="item"><span class="av" style="background:var(--s3);color:var(--ink)">${esc(u.nombre[0])}</span><span class="grow"><h3>${esc(u.nombre)}</h3></span>${v ? `<span class="small mut">${v.estado === 'aceptada' ? 'Tu alumno' : 'Invitado'}</span>` : `<button class="btn sm pri" type="button" data-invitar="${u.id_usuario}">Invitar</button>`}</div>`;
+  }).join('') : '<p class="small mut" style="margin:8px 0 0">No hay nadie con ese nombre.</p>'}</div></section>
+  ${env.length ? `<section class="card"><h2>Invitaciones enviadas</h2><div class="list">${env.map(v => `<div class="item"><span class="grow"><h3>${esc(v.nombre)}</h3><span class="small mut">Pendiente</span></span><button class="btn sm" type="button" data-terminar="${v.id_alumno}">Cancelar</button></div>`).join('')}</div></section>` : ''}
+  <section class="card cut"><div class="row between"><h2 style="margin:0">Tus alumnos</h2><span class="eyebrow">${al.length}/30</span></div>
+  ${!al.length ? '<div class="empty" style="margin-top:10px">Aún no tienes alumnos. Búscalos por su nombre e invítalos.</div>' : st.alumnosCargando && !st.alumnosListos ? '<p class="small mut">Cargando…</p>' : `<div class="list" style="margin-top:8px">${al.map(v => {
+    const av = avisosAlumno(v.id_alumno);
+    return `<button class="item" type="button" data-alumno="${v.id_alumno}" style="align-items:flex-start"><span class="av" style="background:var(--lima);color:var(--onl)">${esc(v.nombre[0])}</span><span class="grow"><h3>${esc(v.nombre)}</h3>
+     ${av.length ? av.slice(0, 3).map(x => `<span class="small" style="display:block;color:${x.n >= 3 ? 'var(--rojo)' : '#D9AE2B'}">⚠ ${esc(x.t)}</span>`).join('') : '<span class="small" style="display:block;color:var(--lima)">Todo en orden</span>'}</span><span class="mut" aria-hidden="true">›</span></button>`;
+  }).join('')}</div><p class="small mut" style="margin:8px 0 0">Los avisos salen de sus últimas 4 semanas y son orientativos.</p>`}</section>`;
+}
+function vAlumno(id) {
+  const a = ALUS[id], v = misAlumnos().find(x => x.id_alumno === id);
+  if (!a || !v) return `<button class="back" type="button" data-close>← Volver</button><div class="empty">Ya no entrenas a esta persona.</div>`;
+  if (!a.full && !a.cargando) setTimeout(() => cargarAlumnoCompleto(id));
+  const ses = a.full || a.ses28 || [];
+  const html = conAlumno(id, ses, uid => {
+    const r = ranks(uid), L = S.filter(s => s.u === uid), L28 = L.filter(s => s.t > Date.now() - 28 * DAY);
+    const o = objetivoPeriodo(uid, 28), vz = volumenMedio(uid, 28), eq = equilibrio(uid, Date.now());
+    const entrenados = new Set(Object.keys(r.ex).filter(n => !EX[n].cr).map(n => EX[n].p));
+    const av = avisosAlumno(id);
+    return `<section class="card cut"><h2>Avisos</h2>${av.length ? av.map(x => `<p class="small" style="margin:0 0 4px;color:${x.n >= 3 ? 'var(--rojo)' : '#D9AE2B'}">⚠ ${esc(x.t)}</p>`).join('') : '<p class="small" style="margin:0;color:var(--lima)">Todo en orden en las últimas 4 semanas.</p>'}</section>
+    <section class="card"><div class="grid3"><div class="stat"><b>${L28.length}</b><span>sesiones en 4 semanas</span></div><div class="stat"><b>${num1(L28.length / 4)}</b><span>por semana</span></div><div class="stat"><b>${L.length ? esc(new Date(L[L.length - 1].t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })) : '—'}</b><span>última sesión</span></div></div></section>
+    <section class="card"><div class="row between"><h2 style="margin:0">Rangos</h2>${rk(r.glob, 'Nivel ' + R[r.glob].n)}</div>
+     ${body(m => entrenados.has(m) ? R[r.mus[m]].c : '#26302B', { mapa: a.mapa, label: 'Rangos de ' + a.nombre })}
+     <p class="small mut" style="margin:6px 0 0">${a.datos ? 'Calculados con su peso y su edad, igual que los ve tu alumno.' : 'Calculados por VYNT con su peso y su edad, sin mostrártelos.'}</p></section>
+    <section class="card"><h2>Volumen semanal</h2><p class="small mut" style="margin:0 0 8px">Media de las últimas 4 semanas. Referencia para ${esc(o.n.toLowerCase())}: ${o.smin}-${o.smax} series por músculo.</p>
+     <div class="list">${Object.entries(vz).filter(([z, n]) => n > 0 || GRANDES_M.includes(z)).sort((x, y) => y[1] - x[1]).map(([z, n]) => { const e = estado(n, o); return `<div class="item" style="padding:6px 0"><span class="grow small">${esc(z)}</span><b class="small" style="color:${e === 'ok' ? 'var(--lima)' : e === 'bajo' ? '#D9AE2B' : e === 'alto' ? '#5AA9E6' : 'var(--mut)'}">${fmtS(n)}</b></div>`; }).join('')}</div></section>
+    <section class="card"><h2>Equilibrio muscular</h2><div class="list">${eq.map(p => `<div class="item" style="padding:6px 0"><span class="grow small">${esc(p.n)}</span><span class="small" style="color:${p.estado === 'ok' ? 'var(--lima)' : p.estado === 'des' ? '#D9AE2B' : 'var(--mut)'}">${p.estado === 'ok' ? 'Equilibrado' : p.estado === 'des' ? 'Desequilibrio' : 'Sin datos'}</span></div>`).join('')}</div></section>
+    <section class="card"><h2>Últimas sesiones</h2>${L.length ? `<div class="list">${L.slice(-8).reverse().map(s => { const top = s.series.filter(x => x.tipo === 'E').reduce((m, x) => !m || e1(x.w, x.r) > e1(m.w, m.r) ? x : m, null); return `<div class="item" style="align-items:flex-start"><span class="grow"><h3>${esc(s.n)}</h3><span class="small mut">${esc(fdate(s.t))} · ${s.dur} min · ${fmt(vol(s))} kg${top ? ` · mejor: ${esc(top.ex)} ${kg(top.w)} × ${top.r}` : ''}</span></span></div>`; }).join('')}</div>` : '<p class="small mut" style="margin:0">Aún no ha entrenado.</p>'}</section>`;
+  });
+  const meses = a.full ? [...new Set(a.full.map(s => mesClave(s.t)))].sort((x, y) => y - x) : [];
+  return `<button class="back" type="button" data-close>← Volver</button>
+  <h1 style="margin:6px 0 8px">${esc(a.nombre)}</h1><div style="margin-bottom:10px"><span class="tag objtag">Tu alumno desde el ${esc(fechaCorta(v.fecha_alta))}</span><span class="tag">${v.permiso_datos_fisicos ? 'Ves su peso y su edad' : 'Sin acceso a su peso y su edad'}</span></div>
+  ${a.cargando && !a.full ? '<p class="small mut">Cargando su historial…</p>' : ''}
+  ${html}
+  <section class="card cut"><h2>Informe mensual</h2>${!v.permiso_datos_fisicos ? '<p class="small mut" style="margin:0">Para crear su informe necesitas que tu alumno te deje ver su peso y su edad: los rangos del mes se calculan con ellos. Puede activarlo en su perfil.</p>' : !a.full ? '<p class="small mut" style="margin:0">Cargando…</p>' : meses.length ? `<div class="row" style="gap:8px"><select class="sel grow" id="mesalu" aria-label="Mes del informe" style="min-height:44px">${meses.map(k => `<option value="${k}">${esc(mesNombre(k)[0].toUpperCase() + mesNombre(k).slice(1))}</option>`).join('')}</select><button class="btn pri" type="button" data-informealu="${id}">Descargar PDF</button></div>` : '<p class="small mut" style="margin:0">Aún no hay sesiones.</p>'}</section>
+  <button class="btn ghost full" type="button" data-terminar="${id}" style="color:var(--rojo)">Dejar de entrenar a ${esc(a.nombre)}</button>`;
+}
+async function informeAlumno(id, btn) {
+  const k = +$('mesalu').value, a = ALUS[id], txt = btn.textContent; btn.disabled = true; btn.textContent = 'Preparando…';
+  try {
+    const { crearInforme } = await import('./informe.js?v=1');
+    const D = conAlumno(id, a.full, () => datosInforme(k));
+    const bytes = await crearInforme(D);
+    descargarPdf(bytes, `VYNT-informe-${a.nombre.replace(/[^\p{L}\p{N}]+/gu, '-')}-${Math.floor(k / 12)}-${String(k % 12 + 1).padStart(2, '0')}.pdf`);
+    toast('Informe listo');
+  } catch (e) { console.error(e); toast('No se pudo crear el informe.'); }
+  btn.disabled = false; btn.textContent = txt;
+}
+let falTimer = null;
+function buscarAlumnos() {
+  clearTimeout(falTimer);
+  if (fal.q.trim().length < 2) { fal.res = []; fal.buscando = false; return; }
+  if (!navigator.onLine) { fal.res = []; fal.buscando = false; return; }
+  fal.buscando = true;
+  falTimer = setTimeout(async () => {
+    const q = fal.q; const { data, error } = await sb.rpc('buscar_usuarios', { texto: q });
+    if (q !== fal.q) return; fal.buscando = false; fal.res = error ? [] : data;
+    if (st.tab === 'amigos' && st.feed === 'alu' && !st.sheet && !st.live) renderKeep('qal');
+  }, 300);
+}
+const ERR_ENT = { VYNT_TIENE: 'Esa persona ya tiene entrenador.', VYNT_LIMITE: 'Has llegado al máximo de 30 alumnos.', VYNT_YA: 'Ya la has invitado.', VYNT_NO_ENTRENADOR: 'Activa el modo entrenador en tu perfil.', VYNT_INVITACION: 'La invitación ya no existe.' };
+async function accionEntrena(fn, args, okMsg) {
+  if (sinRed()) return false;
+  try { ok(await sb.rpc(fn, args)); await cargarVinculos(); st.alumnosListos = false; if (okMsg) toast(okMsg); render(); return true; }
+  catch (e) { console.error(e); const m = String(e.message || e), k = Object.keys(ERR_ENT).find(k => m.includes(k)); toast(k ? ERR_ENT[k] : 'No se pudo completar. Inténtalo otra vez.'); await cargarVinculos(); render(); return false; }
+}
+function vEntrenadorPerfil() { // secciones del perfil: ser entrenador y mi entrenador
+  const me = miEntrenador(), inv = invitacionesEntrenador(), nal = misAlumnos().length + invitacionesEnviadas().length;
+  return `<section class="card cut"><h2>Entrenador</h2>
+   <label class="interr"><input type="checkbox" id="esentrenador" ${ME.es_entrenador ? 'checked' : ''}><span>Soy entrenador/a: quiero invitar alumnos y seguir sus entrenamientos${nal ? ` (${misAlumnos().length} alumnos)` : ''}</span></label>
+   <h3 style="margin:14px 0 6px">Mi entrenador</h3>
+   ${me ? `<div class="item" style="padding:0 0 8px"><span class="av" style="background:var(--lima);color:var(--onl)">${esc(me.nombre[0])}</span><span class="grow"><h3>${esc(me.nombre)}</h3><span class="small mut">Desde el ${esc(fechaCorta(me.fecha_alta))}</span></span></div>
+    <label class="interr"><input type="checkbox" id="permisoent" ${me.permiso_datos_fisicos ? 'checked' : ''}><span>Puede ver mi peso corporal y mi edad (datos de salud). Así sus informes y mis rangos coinciden.</span></label>
+    <p class="small mut" style="margin:6px 0 10px">Ve tus sesiones, tus series, tus rangos y tus logros, pero no puede cambiar nada.</p>
+    <button class="btn ghost full" type="button" data-terminar="${me.id_entrenador}" style="color:var(--rojo)">Dejar de entrenar con ${esc(me.nombre)}</button>`
+    : inv.length ? inv.map(v => `<div class="item"><span class="grow"><h3>${esc(v.nombre)}</h3><span class="small mut">Quiere ser tu entrenador/a</span></span><button class="btn sm pri" type="button" data-verinvent="${v.id_entrenador}">Ver</button></div>`).join('')
+    : '<p class="small mut" style="margin:0">No tienes entrenador. Si alguien te invita, lo verás aquí y en Inicio.</p>'}</section>`;
+}
+function panelInvitacion(p) {
+  const v = VIN.find(x => x.id_entrenador === p.id && x.id_alumno === YO && x.estado === 'pendiente');
+  if (!v) return '';
+  return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
+   <div class="eyebrow">Invitación</div><h2 id="pt" style="margin:2px 0 10px">${esc(v.nombre)} quiere ser tu entrenador/a</h2>
+   <p class="small" style="line-height:1.5;margin:0 0 8px">Si aceptas, podrá ver tus sesiones, tus series, tus rangos, tus logros y tus ejercicios propios. No podrá cambiar nada. Solo puedes tener un entrenador y puedes dejarlo cuando quieras.</p>
+   <label class="interr" style="margin-bottom:12px"><input type="checkbox" id="permisoinv"><span>Dejarle ver también mi <b>peso corporal y mi edad</b> (datos de salud). Es opcional: lo necesita para crear tu informe mensual. Puedes retirarlo en tu perfil.</span></label>
+   <button class="btn pri full" type="button" data-aceptarent="${v.id_entrenador}" style="margin-bottom:8px">Aceptar</button>
+   <button class="btn full" type="button" data-rechazarent="${v.id_entrenador}">Rechazar</button></div>`;
 }
 
 /* ACCESO (registro / inicio de sesión) */
@@ -1357,7 +1566,7 @@ function render() {
   nav();
   if (st.onb) { $('tabs').hidden = true; $('scr').innerHTML = vOnb(); document.querySelectorAll('.rest,.celeb,.livebar').forEach(x => x.remove()); document.querySelectorAll('.velo,.hoja').forEach(x => x.remove()); if (st.panel) { $('app').insertAdjacentHTML('beforeend', vPanel()); const h = $('hoja'); if (h) swipeCerrar(h); } return; }
   let h;
-  if (st.sheet) h = { ficha: () => vFicha(st.exn), buscar: vBuscar, crear: vCrear, ejform: vEjForm, perfil: vPerfil, objetivos: vObjetivos }[st.sheet]();
+  if (st.sheet) h = { ficha: () => vFicha(st.exn), buscar: vBuscar, crear: vCrear, ejform: vEjForm, alumno: () => vAlumno(st.alu), perfil: vPerfil, objetivos: vObjetivos }[st.sheet]();
   else if (st.live && (st.tab === 'entrenar' || st.liveFocus)) h = vLive();
   else h = { inicio: vInicio, entrenar: vEntrenar, rangos: vRangos, registro: vRegistro, amigos: vAmigos }[st.tab]();
   $('scr').innerHTML = h;
@@ -1420,6 +1629,20 @@ document.addEventListener('click', async ev => {
   }
   if (d.noconsent !== undefined) { st.panel = null; await sb.auth.signOut(); return; }
   if (d.informe !== undefined) { generarInforme(b); return; }
+  if (d.invitar) { accionEntrena('invitar_alumno', { p_alumno: d.invitar }, 'Invitación enviada'); return; }
+  if (d.terminar) { st.panel = { tipo: 'terminar', id: d.terminar }; render(); return; }
+  if (d.confirmaterminar !== undefined) {
+    const p = st.panel; st.panel = null;
+    if (p.tipo === 'dejarentrenar') { if (sinRed()) { render(); return; } const { error } = await sb.from('usuario').update({ es_entrenador: false }).eq('id_usuario', YO); if (error) { toast('No se pudo guardar.'); render(); return; } ME.es_entrenador = false; if (st.feed === 'alu') st.feed = 'act'; await cargarVinculos(); render(); toast('Has dejado de ser entrenador/a'); return; }
+    const fueAlumno = st.sheet === 'alumno' && st.alu === p.id;
+    if (await accionEntrena('terminar_entrena', { p_otro: p.id }, 'Vínculo terminado') && fueAlumno) { st.sheet = null; render(); }
+    return;
+  }
+  if (d.verinvent) { st.panel = { tipo: 'invent', id: d.verinvent }; render(); return; }
+  if (d.aceptarent) { const perm = !!$('permisoinv')?.checked; st.panel = null; if (await accionEntrena('responder_entrenador', { p_entrenador: d.aceptarent, p_aceptar: true, p_permiso: perm }, 'Ya tienes entrenador/a')) await guardarLogros(); return; }
+  if (d.rechazarent) { st.panel = null; accionEntrena('responder_entrenador', { p_entrenador: d.rechazarent, p_aceptar: false, p_permiso: false }, 'Invitación rechazada'); return; }
+  if (d.alumno) { st.sheet = 'alumno'; st.alu = d.alumno; render(); $('scr').scrollTop = 0; return; }
+  if (d.informealu) { informeAlumno(d.informealu, b); return; }
   if (d.onb !== undefined) { abrirBienvenida(); st.sheet = null; render(); $('scr').scrollTop = 0; return; }
   if (st.onb) {
     if (d.onbsaltar !== undefined || d.onbfin !== undefined) { cerrarBienvenida(); return; }
@@ -1539,6 +1762,7 @@ document.addEventListener('input', ev => {
   if (t.id === 'q') { bq.q = t.value; renderKeep('q'); return; }
   if (t.name === 'pass' && t.closest('form')?.querySelector('.fuerza')) { pintarFuerza(t); return; }
   if (t.id === 'qa') { fa.q = t.value; buscarAmigos(); renderKeep('qa'); return; }
+  if (t.id === 'qal') { fal.q = t.value; buscarAlumnos(); renderKeep('qal'); return; }
   if (d.w) { const [i, j] = ij(d.w); st.live.items[i].sets[j].w = Math.max(0, +String(t.value).replace(',', '.') || 0); guardarLive(); return; }
   if (d.r) { const [i, j] = ij(d.r); st.live.items[i].sets[j].r = Math.max(1, Math.round(+t.value) || 1); guardarLive(); return; }
   if (d.f) { draft.e[+d.i][d.f] = Math.max(d.f === 'd' ? 0 : 1, +t.value || 0); return; }
@@ -1546,6 +1770,13 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const t = ev.target, d = t.dataset;
   if (t.name === 'ejbase' && st.sheet === 'ejform' && ejd) { leerFormEj(); const y = $('scr').scrollTop; render(); $('scr').scrollTop = y; return; }
+  if (t.id === 'esentrenador') {
+    if (!t.checked && (misAlumnos().length || invitacionesEnviadas().length)) { t.checked = true; st.panel = { tipo: 'dejarentrenar' }; render(); return; }
+    if (sinRed()) { t.checked = !t.checked; return; }
+    sb.from('usuario').update({ es_entrenador: t.checked }).eq('id_usuario', YO).then(({ error }) => { if (error) { toast('No se pudo guardar.'); t.checked = !t.checked; return; } ME.es_entrenador = t.checked; if (t.checked) toast('Invita a tus alumnos desde Amigos → Alumnos'); });
+    return;
+  }
+  if (t.id === 'permisoent') { const me = miEntrenador(); if (!me || sinRed()) { t.checked = !t.checked; return; } accionEntrena('permiso_entrenador', { p_permiso: t.checked }, t.checked ? 'Tu entrenador ya puede ver tu peso y tu edad' : 'Has retirado el permiso'); return; }
   if (t.id === 'feq') { bq.eq = t.value; render(); return; }
   if (t.id === 'ft') { bq.t = t.value; render(); return; }
   if (t.id === 'prog') { st.prog = t.value; render(); return; }
@@ -1607,7 +1838,7 @@ sb.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY') { st.auth = 'reset'; YO = null; ME = null; setTimeout(showAuth); return; }
   if (session && session.user) { if (st.auth !== 'reset') setTimeout(() => boot(session.user)); }
   else if (!navigator.onLine && lsGet(AUTH_KEY)?.user) { const u = lsGet(AUTH_KEY).user; setTimeout(() => boot(u)); } // sin red no se puede renovar la sesión: se usa la guardada hasta que vuelva la conexión
-  else { try { caches.delete('vynt-datos-v1'); } catch { } $('red')?.remove(); catalogoListo = false; ejd = null; YO = null; ME = null; S = []; U = []; st.live = null; st.sheet = null; st.tab = 'inicio'; if (st.auth === 'sent') st.auth = 'in'; setTimeout(showAuth); }
+  else { try { caches.delete('vynt-datos-v1'); } catch { } $('red')?.remove(); catalogoListo = false; ejd = null; VIN = []; Object.keys(ALUS).forEach(k => delete ALUS[k]); st.alumnosListos = false; YO = null; ME = null; S = []; U = []; st.live = null; st.sheet = null; st.tab = 'inicio'; if (st.auth === 'sent') st.auth = 'in'; setTimeout(showAuth); }
 });
 setInterval(() => { if (st.live && !st.sheet && st.tab === 'entrenar' && !document.activeElement?.matches('input,select')) { const e = document.querySelector('.top .eyebrow'); if (e) e.textContent = `En curso · ${Math.floor((Date.now() - st.live.t0) / 60000)} min`; } }, 30000);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && (st.logro || (st.panel && st.panel.tipo !== 'consentimiento'))) { st.logro = null; st.panel = null; render(); } });

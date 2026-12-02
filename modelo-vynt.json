@@ -13,7 +13,8 @@
         "Progresión auto.",
         "Calentamiento auto.",
         "Ver sugerencias",
-        "Fecha de consentimiento"
+        "Fecha de consentimiento",
+        "Es entrenador"
       ],
       "clave": [
         "Id usuario"
@@ -706,6 +707,39 @@
         },
         {
           "entidad": "ejercicio",
+          "cardinalidad": "N",
+          "obligatoria": false
+        }
+      ]
+    },
+    {
+      "id": "entrena",
+      "nombre": "ENTRENA",
+      "atributos": [
+        "Id entrenador",
+        "Id alumno",
+        "Fecha de alta",
+        "Estado",
+        "Permiso datos físicos"
+      ],
+      "clave": [
+        "Id entrenador",
+        "Id alumno"
+      ],
+      "foranea": [
+        "Id entrenador",
+        "Id alumno"
+      ],
+      "x": 138,
+      "y": 673,
+      "conexiones": [
+        {
+          "entidad": "usuario",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "usuario",
           "cardinalidad": "N",
           "obligatoria": false
         }
