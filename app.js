@@ -1,10 +1,11 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=16';
+import { FORMAS } from './formas.js?v=17';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
 const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(e => console.warn('Sin modo sin conexión', e));
 
 /* utilidades */
 const $ = id => document.getElementById(id);
@@ -124,7 +125,7 @@ async function cargarUsuario() {
     t: new Date(`${s.fecha}T${s.hora_inicio || '12:00:00'}`).getTime(), dur: s.duracion_min || 0, bw: s.peso_corporal_kg != null ? +s.peso_corporal_kg : null,
     series: (bySes[s.id_sesion] || []).filter(x => EXID[x.id_ejercicio]).map(x => ({ ex: EXID[x.id_ejercicio].n, w: +x.peso_kg, r: x.repeticiones, tipo: x.tipo === 'Calentamiento' ? 'C' : 'E', rpe: x.rpe })),
     likes: lk[s.id_sesion] || new Set()
-  })).sort((a, b) => a.t - b.t);
+  })).concat(pendientes().map(sesDePend)).sort((a, b) => a.t - b.t);
   // rangos de los amigos (los calcula Supabase con su peso y edad de cada sesión) y mis logros (OBTIENE)
   LOGRA = {};
   if (amIds.length) ok(await sb.from('rango_ejercicio_usuario').select('*').in('id_usuario', amIds)).forEach(l => {
@@ -598,6 +599,7 @@ function vCrear() {
   ${draft.id != null ? `<button class="btn ghost full" type="button" data-delpl style="margin-top:10px;color:var(--rojo)">Borrar plantilla</button>` : ''}`;
 }
 async function guardarPlantilla() {
+  if (sinRed()) return;
   const n = draft.n, rows = id => draft.e.map((x, i) => ({ id_plantilla: id, id_ejercicio: EX[x.n].id, orden: i + 1, series_objetivo: Math.min(10, Math.max(1, x.s | 0)), repeticiones_objetivo: Math.min(50, Math.max(1, x.r | 0)), descanso_seg: Math.min(600, Math.max(0, x.d | 0)) }));
   let id = draft.id;
   if (id == null) {
@@ -687,38 +689,89 @@ function vLive() {
   <p class="small mut">CAL = calentamiento: no cuenta para récords ni rangos. Las series sin marcar con ✓ no se guardan.</p>
   <button class="btn ghost full" type="button" data-discard style="margin-top:6px;color:var(--rojo)">Descartar sesión</button>`;
 }
+/* SIN CONEXIÓN: las sesiones terminadas sin red se guardan en el móvil y se suben al volver la conexión */
+const PEND_KEY = () => 'vynt_pend_' + YO, AUTH_KEY = 'sb-hwcttyychoedsvvuktqb-auth-token';
+const pendientes = () => lsGet(PEND_KEY()) || [];
+const esRed = e => !navigator.onLine || /fetch|network|load failed|tiempo/i.test(String(e && (e.message || e)));
+function sesDePend(P) {
+  const series = []; P.items.forEach(it => it.sets.forEach(x => series.push({ ex: it.n, w: x.w, r: x.r, tipo: x.tipo, rpe: x.rpe })));
+  return { id: P.tmp, pend: true, n: P.n, t: P.t0, dur: P.dur, series, likes: new Set(), u: YO, bw: P.bw, obj: P.obj, pl: P.pl };
+}
+async function subirSesion(P) { // inserta plantilla (si es libre), sesión y series. Si la sesión ya estaba subida no la duplica
+  const t0 = new Date(P.t0);
+  const ya = ok(await sb.from('sesion').select('id_sesion').eq('id_usuario', YO).eq('fecha', ymd(t0)).eq('hora_inicio', hms(t0)).limit(1));
+  if (ya.length) return ya[0].id_sesion;
+  let pl = P.pl;
+  if (pl == null) { // sesión libre: al registrarla se registra también su plantilla
+    const nombre = `${P.n} ${t0.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`;
+    pl = ok(await sb.from('plantilla').insert({ nombre, id_usuario: YO, id_objetivo: P.obj }).select('id_plantilla').single()).id_plantilla;
+    ok(await sb.from('incluye').insert(P.items.map((it, i) => ({ id_plantilla: pl, id_ejercicio: EX[it.n].id, orden: i + 1, series_objetivo: Math.min(10, it.sets.length), repeticiones_objetivo: Math.max(1, Math.min(50, it.sets[0].r | 0)), descanso_seg: it.d }))));
+  }
+  const ses = sesDePend(P);
+  const row = ok(await sb.from('sesion').insert({ nombre: P.n, fecha: ymd(t0), hora_inicio: hms(t0), duracion_min: P.dur, volumen_total_kg: Math.round(vol(ses) * 10) / 10, peso_corporal_kg: P.bw, id_objetivo: P.obj, id_usuario: YO, id_plantilla: pl }).select('id_sesion').single());
+  const num = {};
+  const rows = ses.series.map(x => ({ id_sesion: row.id_sesion, id_ejercicio: EX[x.ex].id, numero_serie: (num[x.ex] = (num[x.ex] || 0) + 1), peso_kg: x.w, repeticiones: x.r, tipo: x.tipo === 'C' ? 'Calentamiento' : 'Efectiva', rpe: x.rpe }));
+  const ins = await sb.from('serie').insert(rows);
+  if (ins.error) { await sb.from('sesion').delete().eq('id_sesion', row.id_sesion); throw ins.error; }
+  return row.id_sesion;
+}
+let sincronizando = false;
+async function sincronizar() {
+  if (sincronizando || !YO || !navigator.onLine) return;
+  const cola = pendientes(); if (!cola.length) return;
+  sincronizando = true; estadoRed();
+  try { await sb.auth.getSession(); } catch { } // renueva el token si caducó mientras no había red
+  let subidas = 0;
+  for (const P of cola) {
+    try { await subirSesion(P); subidas++; lsSet(PEND_KEY(), pendientes().filter(x => x.tmp !== P.tmp)); }
+    catch (e) { console.error(e); if (esRed(e)) break; }
+  }
+  sincronizando = false;
+  if (subidas) {
+    try { await recargarPlantillas(); await cargarUsuario(); await guardarLogros(); } catch (e) { console.error(e); }
+    toast(subidas === 1 ? 'Sesión sin conexión subida' : `${subidas} sesiones sin conexión subidas`);
+    if (!document.activeElement?.matches('input,select')) render();
+  }
+  estadoRed();
+}
+function estadoRed() { // aviso arriba cuando no hay conexión o hay sesiones por subir
+  const n = YO ? pendientes().length : 0, off = !navigator.onLine;
+  let el = $('red');
+  if (!YO || (!off && !n)) { if (el) el.remove(); return; }
+  if (!el) { $('app').insertAdjacentHTML('afterbegin', '<div id="red" class="red" role="status"></div>'); el = $('red'); }
+  el.className = 'red' + (off ? '' : ' sube');
+  el.textContent = off ? `Sin conexión${n ? ` · ${n} ${n === 1 ? 'sesión' : 'sesiones'} por subir` : ' · tus sesiones se guardan en el móvil'}` : sincronizando ? 'Subiendo sesiones…' : `${n} ${n === 1 ? 'sesión' : 'sesiones'} por subir`;
+}
+function sinRed() { if (navigator.onLine) return false; toast('Necesitas conexión para esto.'); return true; }
+window.addEventListener('online', () => { estadoRed(); sincronizar(); });
+window.addEventListener('offline', estadoRed);
+
 async function finishLive() {
   const L = st.live;
   const hechas = L.items.map(it => ({ it, sets: it.sets.filter(s => s.done && s.w >= 0 && s.r > 0) })).filter(x => x.sets.length);
   if (!hechas.length) { toast('Marca al menos una serie como hecha.'); return; }
   st.busy = true; render();
+  const before = ranks(YO), mkB = marks(YO);
+  const P = { tmp: 'p' + L.t0, n: L.n, pl: L.pl, obj: L.obj || objDe().id, t0: L.t0, dur: Math.max(1, Math.round((Date.now() - L.t0) / 60000)), bw: +ME.peso_corporal_kg || null,
+    items: hechas.map(({ it, sets }) => ({ n: it.n, d: it.d, sets: sets.map(s => ({ w: +s.w, r: +s.r, tipo: s.tipo, rpe: s.rpe ? +s.rpe : null })) })) };
+  let ses = sesDePend(P), offline = false;
   try {
-    const before = ranks(YO), mkB = marks(YO);
-    const t0 = new Date(L.t0), dur = Math.max(1, Math.round((Date.now() - L.t0) / 60000));
-    const series = []; hechas.forEach(({ it, sets }) => sets.forEach(s => series.push({ ex: it.n, w: +s.w, r: +s.r, tipo: s.tipo, rpe: s.rpe ? +s.rpe : null })));
-    const ses = { n: L.n, t: L.t0, dur, series, likes: new Set(), u: YO, bw: +ME.peso_corporal_kg || null, obj: L.obj };
-    let pl = L.pl;
-    if (pl == null) { // sesión libre: al registrarla se registra también su plantilla
-      const nombre = `${L.n} ${t0.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}`;
-      pl = ok(await sb.from('plantilla').insert({ nombre, id_usuario: YO, id_objetivo: L.obj || objDe().id }).select('id_plantilla').single()).id_plantilla;
-      ok(await sb.from('incluye').insert(hechas.map(({ it, sets }, i) => ({ id_plantilla: pl, id_ejercicio: EX[it.n].id, orden: i + 1, series_objetivo: Math.min(10, sets.length), repeticiones_objetivo: Math.max(1, Math.min(50, sets[0].r | 0)), descanso_seg: it.d }))));
-    }
-    const row = ok(await sb.from('sesion').insert({ nombre: L.n, fecha: ymd(t0), hora_inicio: hms(t0), duracion_min: dur, volumen_total_kg: Math.round(vol(ses) * 10) / 10, peso_corporal_kg: +ME.peso_corporal_kg || null, id_objetivo: L.obj || objDe().id, id_usuario: YO, id_plantilla: pl }).select('id_sesion').single());
-    const num = {};
-    const rows = series.map(x => ({ id_sesion: row.id_sesion, id_ejercicio: EX[x.ex].id, numero_serie: (num[x.ex] = (num[x.ex] || 0) + 1), peso_kg: x.w, repeticiones: x.r, tipo: x.tipo === 'C' ? 'Calentamiento' : 'Efectiva', rpe: x.rpe }));
-    const ins = await sb.from('serie').insert(rows);
-    if (ins.error) { await sb.from('sesion').delete().eq('id_sesion', row.id_sesion); throw ins.error; }
-    ses.id = row.id_sesion; ses.pl = pl; S.push(ses);
-    if (L.pl == null) await recargarPlantillas();
-    const after = ranks(YO), mkA = marks(YO);
-    const recs = Object.entries(mkA).filter(([n, o]) => o.t === ses.t && (!mkB[n] || o.v > mkB[n].v));
-    const ups = MUS.filter(m => after.mus[m] > before.mus[m]).map(m => [m, before.mus[m], after.mus[m]]);
-    const nl = await guardarLogros();
-    st.live = null; st.rest = null; guardarLive(); st.celeb = { s: ses, recs, ups, nl };
+    if (!navigator.onLine) throw new Error('network');
+    ses.id = await subirSesion(P); ses.pend = false;
+    if (L.pl == null) { await recargarPlantillas(); ses.pl = MINE[0]?.id; }
   } catch (e) {
-    console.error(e); toast('No se pudo guardar la sesión. Revisa la conexión e inténtalo otra vez.');
+    console.error(e);
+    if (!esRed(e)) { toast('No se pudo guardar la sesión. Inténtalo otra vez.'); st.busy = false; render(); return; }
+    lsSet(PEND_KEY(), [...pendientes().filter(x => x.tmp !== P.tmp), P]); offline = true; // se sube sola al volver la conexión
   }
-  st.busy = false; render();
+  S.push(ses);
+  const after = ranks(YO), mkA = marks(YO);
+  const recs = Object.entries(mkA).filter(([n, o]) => o.t === ses.t && (!mkB[n] || o.v > mkB[n].v));
+  const ups = MUS.filter(m => after.mus[m] > before.mus[m]).map(m => [m, before.mus[m], after.mus[m]]);
+  const nl = offline ? [] : await guardarLogros();
+  st.live = null; st.rest = null; guardarLive(); st.celeb = { s: ses, recs, ups, nl, offline };
+  st.busy = false; render(); estadoRed();
+  if (offline) toast('Sin conexión: la sesión se ha guardado en el móvil y se subirá sola.');
 }
 function vCeleb() {
   const c = st.celeb; const top = c.ups.length ? c.ups.reduce((a, b) => b[2] > a[2] ? b : a) : null;
@@ -728,6 +781,7 @@ function vCeleb() {
   ${c.recs.length ? `<section class="card" style="margin:0"><h2>Nuevos récords</h2>${c.recs.map(([n, o]) => `<p style="margin:4px 0">📈 <b>${esc(n)}</b> · ${kg(o.v)}</p>`).join('')}</section>` : ''}
   ${c.ups.length > 1 ? `<section class="card" style="margin:0"><h2>Más subidas</h2>${c.ups.map(([m, a, b]) => `<p style="margin:4px 0">${esc(m)}: ${rk(b)}</p>`).join('')}</section>` : ''}
   ${c.nl.length ? `<section class="card" style="margin:0"><h2>Logros nuevos</h2>${c.nl.map(n => { const l = LOGROS.find(x => x.n === n); return l ? `<p style="margin:4px 0">${l.i} <b>${esc(n)}</b> · <span class="mut">${esc(l.d)}</span></p>` : ''; }).join('')}</section>` : ''}
+  ${c.offline ? '<div class="sugbox baja" style="margin:0"><p class="small" style="margin:0">Sin conexión: la sesión está guardada en el móvil y se subirá sola cuando vuelvas a tener red. Tus amigos la verán entonces.</p></div>' : ''}
   <button class="btn pri full" type="button" data-celeb>Continuar</button></div>`;
 }
 function vLogro(n) {
@@ -764,7 +818,7 @@ function vRegistro() {
   ${wk.map((v, i) => `<div style="display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:4px"><span class="small" style="text-align:center">${(v / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })}t</span><div style="height:${Math.max(3, v / mx * 90)}%;background:${i === 5 ? 'var(--lima)' : 'var(--verde)'};clip-path:polygon(0 8px,100% 0,100% 100%,0 100%)"></div></div>`).join('')}</div>
   <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:4px">${wk.map((_, i) => `<span class="eyebrow" style="text-align:center">${i === 5 ? 'Esta' : '-' + (5 - i)}</span>`).join('')}</div></section>
   <section class="card"><h2>Progreso</h2><select class="sel" id="prog" aria-label="Ejercicio" style="width:100%;margin-bottom:8px">${done.map(n => `<option ${n === st.prog ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${chart(hist)}<p class="small mut" style="margin:6px 0 0">1RM estimado con la fórmula de Epley.</p></section>
-  <section class="card"><h2>Historial</h2><div class="list">${mias.slice(0, 30).map(s => `<div class="item"><span class="grow"><h3>${esc(s.n)}</h3><span class="small mut">${esc(fdate(s.t))} · ${esc(objDe(s.obj).n)} · ${s.dur} min · ${fmt(vol(s))} kg</span></span><span class="small mut">▲ ${s.likes.size}</span></div>`).join('')}</div></section>`;
+  <section class="card"><h2>Historial</h2><div class="list">${mias.slice(0, 30).map(s => `<div class="item"><span class="grow"><h3>${esc(s.n)}</h3><span class="small mut">${esc(fdate(s.t))} · ${esc(objDe(s.obj).n)} · ${s.dur} min · ${fmt(vol(s))} kg</span></span>${s.pend ? '<span class="tag" style="color:var(--oro)">Por subir</span>' : `<span class="small mut">▲ ${s.likes.size}</span>`}</div>`).join('')}</div></section>`;
 }
 
 /* AMIGOS */
@@ -811,6 +865,7 @@ let faTimer = null;
 function buscarAmigos() {
   clearTimeout(faTimer);
   if (fa.q.trim().length < 2) { fa.res = []; fa.buscando = false; return; }
+  if (!navigator.onLine) { fa.res = []; fa.buscando = false; toast('Necesitas conexión para buscar amigos.'); return; }
   fa.buscando = true;
   faTimer = setTimeout(async () => {
     const q = fa.q; const { data, error } = await sb.rpc('buscar_usuarios', { texto: q });
@@ -819,6 +874,7 @@ function buscarAmigos() {
   }, 300);
 }
 async function amistad(accion, id) {
+  if (sinRed()) return;
   try {
     if (accion === 'pedir') ok(await sb.from('es_amigo_de').insert({ id_usuario: YO, id_amigo: id }));
     if (accion === 'aceptar') ok(await sb.from('es_amigo_de').update({ estado: 'aceptada', fecha_alta: ymd(new Date()) }).eq('id_usuario', id).eq('id_amigo', YO));
@@ -832,6 +888,7 @@ async function amistad(accion, id) {
 
 /* EXPORTAR MIS DATOS (derecho de acceso y portabilidad) */
 async function exportarDatos(btn) {
+  if (sinRed()) return;
   btn.disabled = true; btn.textContent = 'Preparando…';
   try {
     const perfil = (ok(await sb.rpc('mi_perfil')) || [])[0];
@@ -974,7 +1031,7 @@ function vOnb() {
 }
 async function guardarTest(btn) {
   const filas = TEST_EJ.map(n => [n, testFila(n), st.onb.test[n]]).filter(x => x[1]);
-  if (!filas.length) return;
+  if (!filas.length || sinRed()) return;
   btn.disabled = true; btn.textContent = 'Guardando…';
   try {
     const t0 = new Date(), oid = st.onb.obj, nombre = 'Test de fuerza inicial';
@@ -1138,6 +1195,7 @@ document.addEventListener('click', async ev => {
   if (d.cerrarpanel !== undefined) { if (st.panel && st.panel.tipo === 'consentimiento') return; st.panel = null; render(); return; }
   if (d.borrarcuenta !== undefined) { st.panel = { tipo: 'borrar' }; render(); return; }
   if (d.confirmaborrar !== undefined) {
+    if (sinRed()) return;
     if (($('confborrar').value || '').trim().toUpperCase() !== 'BORRAR') { $('bmsg').textContent = 'Escribe BORRAR para confirmar.'; return; }
     b.disabled = true; const { error } = await sb.rpc('borrar_mi_cuenta');
     if (error) { $('bmsg').textContent = 'No se pudo borrar la cuenta. Inténtalo otra vez.'; b.disabled = false; return; }
@@ -1146,6 +1204,7 @@ document.addEventListener('click', async ev => {
   if (d.exportar !== undefined) { exportarDatos(b); return; }
   if (d.salirtodo !== undefined) { await sb.auth.signOut({ scope: 'global' }); return; }
   if (d.aceptoconsent !== undefined) {
+    if (sinRed()) return;
     const f = new Date().toISOString(); const { error } = await sb.from('usuario').update({ fecha_consentimiento: f }).eq('id_usuario', YO);
     if (error) { toast('No se pudo guardar. Inténtalo otra vez.'); return; } ME.fecha_consentimiento = f; st.panel = null; if (debeVerBienvenida() && !st.live) abrirBienvenida(); render(); return;
   }
@@ -1160,6 +1219,7 @@ document.addEventListener('click', async ev => {
     if (d.onbtest !== undefined) { guardarTest(b); return; }
     if (d.onbempezar) { const p = VYNT_PL.find(x => x.id === +d.onbempezar); const oid = st.onb.obj; cerrarBienvenida(); st.tab = 'entrenar'; st.panel = { tipo: 'empezar', p, o: oid }; render(); return; }
     if (d.onbdatos !== undefined) {
+      if (sinRed()) return;
       const f = $('fonb'), fd = new FormData(f), g = k => String(fd.get(k) || '').trim(), msg = $('omsg');
       const peso = g('peso') ? +g('peso') : null;
       if (peso != null && !(peso >= 20 && peso <= 300)) { msg.className = 'msg e'; msg.textContent = 'Escribe un peso entre 20 y 300 kg.'; return; }
@@ -1207,6 +1267,7 @@ document.addEventListener('click', async ev => {
     st.busy = false; render(); return;
   }
   if (d.delpl !== undefined) {
+    if (sinRed()) return;
     const { error } = await sb.from('plantilla').delete().eq('id_plantilla', draft.id);
     if (error) { toast(error.code === '23503' ? 'No se puede borrar: ya tiene sesiones registradas.' : 'No se pudo borrar.'); return; }
     await recargarPlantillas(); st.sheet = null; toast('Plantilla borrada'); render(); return;
@@ -1228,7 +1289,7 @@ document.addEventListener('click', async ev => {
   if (d.confirm) { st.confirm = false; if (d.confirm === 'si') { st.live = null; st.rest = null; guardarLive(); if (st.pendingStart !== undefined) { const p = st.pendingStart; st.pendingStart = undefined; startLive(p); return; } } render(); return; }
   if (d.celeb !== undefined) { st.celeb = null; st.tab = 'inicio'; render(); $('scr').scrollTop = 0; return; }
   if (d.like) {
-    const s = S.find(x => x.id === +d.like); if (!s) return; const had = s.likes.has(YO);
+    const s = S.find(x => x.id === +d.like); if (!s || sinRed()) return; const had = s.likes.has(YO);
     had ? s.likes.delete(YO) : s.likes.add(YO); LIKES_DADOS += had ? -1 : 1; render();
     const res = had ? await sb.from('le_gusta').delete().eq('id_usuario', YO).eq('id_sesion', s.id) : await sb.from('le_gusta').insert({ id_usuario: YO, id_sesion: s.id });
     if (res.error) { had ? s.likes.add(YO) : s.likes.delete(YO); LIKES_DADOS += had ? 1 : -1; toast('No se pudo guardar el me gusta.'); render(); }
@@ -1271,6 +1332,7 @@ document.addEventListener('submit', async ev => {
   ev.preventDefault();
   if (ev.target.id === 'fauth') { enviarAuth(ev.target); return; }
   if (ev.target.id === 'fclave') {
+    if (sinRed()) return;
     const p = String(new FormData(ev.target).get('pass') || ''), msg = $('cmsg');
     if (!claveValida(p)) { msg.className = 'msg e'; msg.textContent = 'Mínimo 8 caracteres, con letras y números.'; return; }
     const { error } = await sb.auth.updateUser({ password: p });
@@ -1278,6 +1340,7 @@ document.addEventListener('submit', async ev => {
     return;
   }
   if (ev.target.id === 'fperfil') {
+    if (sinRed()) return;
     const fd = new FormData(ev.target), g = k => String(fd.get(k) || '').trim(), msg = $('pmsg');
     if (!g('nombre')) { msg.className = 'msg e'; msg.textContent = 'Escribe tu nombre.'; return; }
     const peso = g('peso') ? +g('peso') : null;
@@ -1301,8 +1364,9 @@ async function boot(user) {
     const l = lsGet(LIVE_KEY()); if (l && l.items) st.live = l;
     if (!ME.fecha_consentimiento) st.panel = { tipo: 'consentimiento' };
     else if (debeVerBienvenida() && !st.live) abrirBienvenida();
-    render(); quitarSplash();
-    guardarLogros().then(nl => { if (nl.length) render(); });
+    render(); quitarSplash(); estadoRed();
+    if (navigator.onLine) guardarLogros().then(nl => { if (nl.length) render(); }).catch(() => { });
+    sincronizar();
   } catch (e) {
     console.error(e);
     $('boot').innerHTML = `<div class="marca" aria-hidden="true"><span class="sv">V</span><span class="sl">Y</span><span class="sl">N</span><span class="sl">T</span></div><span class="txt">No se pudo cargar VYNT. Revisa tu conexión.</span><button class="btn" type="button" onclick="location.reload()">Reintentar</button>`;
@@ -1313,12 +1377,14 @@ let ultimaCarga = Date.now();
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible' || !YO || !ME || st.busy || Date.now() - ultimaCarga < 30000) return;
   ultimaCarga = Date.now();
+  sincronizar();
   try { await cargarUsuario(); if (!document.activeElement?.matches('input,select')) { const y = $('scr').scrollTop; render(); $('scr').scrollTop = y; } } catch (e) { console.error(e); }
 });
 sb.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY') { st.auth = 'reset'; YO = null; ME = null; setTimeout(showAuth); return; }
   if (session && session.user) { if (st.auth !== 'reset') setTimeout(() => boot(session.user)); }
-  else { YO = null; ME = null; S = []; U = []; st.live = null; st.sheet = null; st.tab = 'inicio'; if (st.auth === 'sent') st.auth = 'in'; setTimeout(showAuth); }
+  else if (!navigator.onLine && lsGet(AUTH_KEY)?.user) { const u = lsGet(AUTH_KEY).user; setTimeout(() => boot(u)); } // sin red no se puede renovar la sesión: se usa la guardada hasta que vuelva la conexión
+  else { try { caches.delete('vynt-datos-v1'); } catch { } $('red')?.remove(); YO = null; ME = null; S = []; U = []; st.live = null; st.sheet = null; st.tab = 'inicio'; if (st.auth === 'sent') st.auth = 'in'; setTimeout(showAuth); }
 });
 setInterval(() => { if (st.live && !st.sheet && st.tab === 'entrenar' && !document.activeElement?.matches('input,select')) { const e = document.querySelector('.top .eyebrow'); if (e) e.textContent = `En curso · ${Math.floor((Date.now() - st.live.t0) / 60000)} min`; } }, 30000);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && (st.logro || (st.panel && st.panel.tipo !== 'consentimiento'))) { st.logro = null; st.panel = null; render(); } });
