@@ -4,3 +4,7 @@ Cada carpeta tiene dos fotos de un ejercicio: `0.jpg` (posición inicial) y `1.j
 La columna `foto` de la tabla `ejercicio` en Supabase guarda la ruta de la carpeta, por ejemplo `fotos/press-banca`.
 
 Las fotos vienen de [free-exercise-db](https://github.com/yuhonas/free-exercise-db), un conjunto de datos de dominio público (licencia Unlicense).
+
+## Ilustraciones propias
+
+Doce ejercicios no tienen foto en free-exercise-db. Para ellos VYNT usa ilustraciones propias, dibujadas con figuras geométricas en los colores de la app: flexiones pike, elevaciones laterales en máquina, curl bayesiano en polea, patada de tríceps en polea, sentadilla en péndulo, burpees, hip thrust en máquina, abducción de cadera en polea, plancha Copenhague, dragon flag, hollow hold y limpiaparabrisas.
