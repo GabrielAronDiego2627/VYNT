@@ -235,6 +235,13 @@ textarea.txt{display:block;width:100%;box-sizing:border-box;font:inherit;font-si
 .caldet{margin-top:10px;padding:10px 12px;background:#141A16}.caldet .eyebrow{margin-bottom:4px}.caldet b{font-size:16px}
 /* rejilla de fondo sutil */
 .scr{background-color:var(--bg);background-image:linear-gradient(rgba(61,187,46,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(61,187,46,.055) 1px,transparent 1px);background-size:24px 24px;background-attachment:local}
+/* sello al marcar la serie */
+.chk{position:relative;overflow:visible}.chk[aria-pressed=true]{background:var(--s2);border-color:var(--ln2)}
+.chk .sello{width:34px;height:29px;display:block;margin:auto;transform:rotate(-8deg)}.chk .sello polygon{fill:var(--lima)}.chk .sello path{fill:none;stroke:var(--onl);stroke-width:4}
+.sellando .sello{animation:sello .45s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes sello{0%{transform:scale(2.2) rotate(-25deg);opacity:0}60%{transform:scale(.9) rotate(-8deg);opacity:1}100%{transform:scale(1) rotate(-8deg)}}
+.setrow.sellando{animation:brilla .9s ease-out both}@keyframes brilla{0%{background:rgba(61,187,46,.55)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){.sellando .sello,.setrow.sellando{animation:none}}
 </style></head>
 <body>
 <div class="phone" id="app">
@@ -242,5 +249,5 @@ textarea.txt{display:block;width:100%;box-sizing:border-box;font:inherit;font-si
   <div class="scr" id="scr" hidden></div>
   <nav class="tabs" id="tabs" aria-label="Secciones" hidden></nav>
 </div>
-<script type="module" src="app.js?v=31"></script>
+<script type="module" src="app.js?v=32"></script>
 </body></html>

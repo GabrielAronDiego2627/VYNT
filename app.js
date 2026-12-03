@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=31';
+import { FORMAS } from './formas.js?v=32';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -748,12 +748,12 @@ function vLive() {
    ${ver && it.prog ? `<div class="sugbox ${it.prog.tipo}"><p>${it.prog.tipo === 'sube' ? '📈' : it.prog.tipo === 'baja' ? '↘' : '➡'} ${esc(it.prog.txt)}</p><div class="row">${it.prog.w !== +(it.sets.find(x => x.tipo === 'E') || {}).w && !it.progAplicada ? `<button class="btn sm pri" type="button" data-aplicaprog="${i}">Aplicar ${kg(it.prog.w)}</button>` : it.progAplicada ? '<span class="small" style="color:var(--lima)">✓ Aplicada</span>' : ''}<button class="ayuda" type="button" data-porque="progresion">¿Por qué?</button></div></div>` : ''}
    ${ver && pg.has(i) && !it.cal && seriesCalentamiento(EX[it.n], +(it.sets.find(x => x.tipo === 'E') || {}).w) ? `<div class="sugbox"><p>🔥 Primer ejercicio de ${esc(M2G[EX[it.n].p].toLowerCase())}: añade series de aproximación antes de las efectivas.</p><div class="row"><button class="btn sm" type="button" data-calent="${i}">+ Calentamiento</button><button class="ayuda" type="button" data-porque="calentamiento">¿Por qué?</button></div></div>` : ''}
    <div class="setrow sethead"><span>#</span><span>Tipo</span><span>Kg</span><span>Reps</span><span><button class="ayuda" type="button" data-ayuda="rpe" aria-label="Qué es el RPE">RPE ?</button></span><span></span><span></span></div>
-   ${it.sets.map((s, j) => `<div class="setrow${s.done ? ' done' : ''}"><b>${j + 1}</b>
+   ${it.sets.map((s, j) => `<div class="setrow${s.done ? ' done' : ''}${st.sello === i + ':' + j ? ' sellando' : ''}"><b>${j + 1}</b>
     <button class="tipo${s.tipo === 'C' ? ' c' : ''}" type="button" data-tipo="${i}:${j}" aria-label="Tipo de serie: ${s.tipo === 'C' ? 'calentamiento' : 'efectiva'}">${s.tipo === 'C' ? 'CAL' : 'EFE'}</button>
     <input class="num" type="number" inputmode="decimal" step="2.5" min="0" data-w="${i}:${j}" value="${s.w}" aria-label="Kilos serie ${j + 1}">
     <input class="num" type="number" inputmode="numeric" min="1" data-r="${i}:${j}" value="${s.r}" aria-label="Repeticiones serie ${j + 1}">
     <select class="sel" data-rpe="${i}:${j}" aria-label="RPE serie ${j + 1}"><option value="">–</option>${[6, 7, 8, 9, 10].map(v => `<option ${String(s.rpe) === String(v) ? 'selected' : ''}>${v}</option>`).join('')}</select>
-    <button class="chk" type="button" data-done="${i}:${j}" aria-pressed="${s.done}" aria-label="Serie ${j + 1} hecha">✓</button>
+    <button class="chk" type="button" data-done="${i}:${j}" aria-pressed="${s.done}" aria-label="Serie ${j + 1} hecha">${s.done ? '<svg class="sello" viewBox="0 0 40 34" aria-hidden="true"><polygon points="0,0 32,0 40,8 40,34 8,34 0,26"/><path d="M10,17 L17,24 L30,10"/></svg>' : '✓'}</button>
     <button class="delset" type="button" data-delset="${i}:${j}" aria-label="Quitar serie ${j + 1}">✕</button></div>`).join('')}
    <button class="btn sm ghost" type="button" data-addset="${i}">+ Serie</button></section>`).join('')}
   <button class="btn full" type="button" data-open="pickLive" style="margin-bottom:10px">+ Añadir ejercicio</button>
@@ -1793,7 +1793,7 @@ function render() {
   else if (st.logro) { $('app').insertAdjacentHTML('beforeend', vLogro(st.logro)); const h = $('hoja'); if (h) { h.querySelector('[data-cerrarlogro].btn').focus({ preventScroll: true }); swipeCerrar(h); } }
   clearInterval(fotoTimer); const f = document.querySelector('.foto');
   if (f) { let k = 0; fotoTimer = setInterval(() => { k = 1 - k; const im = f.querySelectorAll('img'); im[1].style.opacity = k; f.querySelector('.paso').textContent = k ? 'Final' : 'Inicio'; }, 1200); }
-  animaRuedas();
+  animaRuedas(); st.sello = null;
   if (st.live) guardarLive();
 }
 function swipeCerrar(h) {
@@ -1974,7 +1974,7 @@ document.addEventListener('click', async ev => {
   if (d.rmit !== undefined) { st.live.items.splice(+d.rmit, 1); render(); return; }
   if (d.done) {
     const [i, j] = ij(d.done); const it = st.live.items[i], s = it.sets[j]; s.done = !s.done;
-    if (s.done) { const v = e1(+s.w, +s.r); if (s.tipo === 'E' && s.w > 0 && v > it.best) { it.best = v; toast(`📈 Nuevo récord en ${it.n}: ${kg(v)}`); } startRest(it.n, it.d); return; }
+    if (s.done) { st.sello = d.done; const v = e1(+s.w, +s.r); if (s.tipo === 'E' && s.w > 0 && v > it.best) { it.best = v; toast(`📈 Nuevo récord en ${it.n}: ${kg(v)}`); } startRest(it.n, it.d); return; }
     render(); return;
   }
   if (d.story !== undefined) { compartirStory(); return; }
