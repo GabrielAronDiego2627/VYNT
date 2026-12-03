@@ -242,6 +242,9 @@ textarea.txt{display:block;width:100%;box-sizing:border-box;font:inherit;font-si
 @keyframes sello{0%{transform:scale(2.2) rotate(-25deg);opacity:0}60%{transform:scale(.9) rotate(-8deg);opacity:1}100%{transform:scale(1) rotate(-8deg)}}
 .setrow.sellando{animation:brilla .9s ease-out both}@keyframes brilla{0%{background:rgba(61,187,46,.55)}100%{background:transparent}}
 @media (prefers-reduced-motion:reduce){.sellando .sello,.setrow.sellando{animation:none}}
+/* contador del descanso centrado en el hexágono */
+.hexrest .hexnum{display:block}.hexrest .hexnum b{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);margin:0;min-width:0;text-align:center;font:700 26px/1 "Barlow Condensed",sans-serif}
+.hexrest .hexnum span{position:absolute;left:0;right:0;top:calc(50% + 15px);text-align:center;margin:0}
 </style></head>
 <body>
 <div class="phone" id="app">
@@ -249,5 +252,5 @@ textarea.txt{display:block;width:100%;box-sizing:border-box;font:inherit;font-si
   <div class="scr" id="scr" hidden></div>
   <nav class="tabs" id="tabs" aria-label="Secciones" hidden></nav>
 </div>
-<script type="module" src="app.js?v=32"></script>
+<script type="module" src="app.js?v=33"></script>
 </body></html>

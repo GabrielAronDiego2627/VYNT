@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=32';
+import { FORMAS } from './formas.js?v=33';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -1825,7 +1825,7 @@ function animaRuedas() {
 }
 const volLive = L => L.items.reduce((a, it) => a + it.sets.filter(x => x.done && x.tipo === 'E').reduce((b, x) => b + (+x.w || 0) * (+x.r || 0), 0), 0);
 const seriesLive = L => L.items.reduce((a, it) => a + it.sets.filter(x => x.done && x.tipo === 'E').length, 0);
-const HEX = 'M90,20 L150.6,55 L150.6,125 L90,160 L29.4,125 L29.4,55 Z';
+const HEX = 'M120.3,37.5 L150.6,55 L150.6,125 L90,160 L29.4,125 L29.4,55 L90,20 Z'; // empieza a mitad de un lado para que el hexágono quede cerrado sin muesca
 function pintaDescanso() { // el hexágono se vacía lado a lado; en los últimos 10 s cambia de color y en los 3 últimos vibra
   const r = st.rest; if (!r) return; const aro = $('hexaro'), caja = $('hexd'), num = $('rt');
   if (num) num.textContent = fmtT(r.left);
