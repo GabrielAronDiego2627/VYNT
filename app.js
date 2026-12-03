@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=28';
+import { FORMAS } from './formas.js?v=29';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -878,6 +878,40 @@ function vConfirm() {
 }
 
 /* REGISTRO */
+/* calendario de calor: cada día se colorea según el volumen movido, relativo a tu mejor día */
+const DIAS_SEM = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+function rachaSemanas(mias) { // semanas seguidas (de lunes a domingo) con 3 o más sesiones, contando hacia atrás
+  const lunes = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); };
+  const por = {}; mias.forEach(s => { const k = lunes(s.t); por[k] = (por[k] || 0) + 1; });
+  let k = lunes(Date.now()), n = 0;
+  if ((por[k] || 0) < 3) k = lunes(k - DAY);
+  while ((por[k] || 0) >= 3) { n++; k = lunes(k - DAY); }
+  return n;
+}
+function vCalendario(mias) {
+  const hoy = new Date(), base = new Date(hoy.getFullYear(), hoy.getMonth() + (st.calMes || 0), 1);
+  const y = base.getFullYear(), m = base.getMonth(), nd = new Date(y, m + 1, 0).getDate(), hueco = (base.getDay() + 6) % 7;
+  const porDia = {}; mias.forEach(s => { const k = ymd(new Date(s.t)); (porDia[k] = porDia[k] || []).push(s); });
+  const volDia = k => (porDia[k] || []).reduce((a, s) => a + vol(s), 0);
+  const max = Math.max(1, ...Object.keys(porDia).map(volDia));
+  const nivel = k => { if (!porDia[k]) return 0; const f = volDia(k) / max; return f <= .25 ? 1 : f <= .5 ? 2 : f <= .75 ? 3 : 4; };
+  const delMes = Object.keys(porDia).filter(k => k.startsWith(`${y}-${pad(m + 1)}-`)).sort();
+  if (!st.calDia || !st.calDia.startsWith(`${y}-${pad(m + 1)}-`)) st.calDia = porDia[ymd(hoy)] && !st.calMes ? ymd(hoy) : delMes[delMes.length - 1] || null;
+  const celdas = [];
+  for (let i = 0; i < hueco; i++) celdas.push('<span></span>');
+  for (let d = 1; d <= nd; d++) {
+    const k = `${y}-${pad(m + 1)}-${pad(d)}`, n = nivel(k), ss = porDia[k], fut = new Date(y, m, d) > hoy;
+    celdas.push(`<button type="button" class="dia c${n}${k === st.calDia ? ' sel' : ''}${k === ymd(hoy) ? ' hoy' : ''}" data-caldia="${k}" ${fut ? 'disabled' : ''} aria-pressed="${k === st.calDia}" aria-label="${d} de ${MESES[m]}${ss ? ', ' + esc(ss.map(s => s.n).join(' y ')) : ', descanso'}">${d}</button>`);
+  }
+  const sel = st.calDia, ss = sel && porDia[sel], fd = sel ? new Date(sel + 'T12:00') : null;
+  const racha = rachaSemanas(mias);
+  return `<section class="card cut cal"><div class="row between" style="align-items:center"><button class="btn sm ghost" type="button" data-calmes="-1" aria-label="Mes anterior">‹</button><h2 style="margin:0">${MESES[m]} ${y}</h2><button class="btn sm ghost" type="button" data-calmes="1" aria-label="Mes siguiente" ${st.calMes ? '' : 'disabled'}>›</button></div>
+  <div class="calsem" aria-hidden="true"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
+  <div class="calgrid">${celdas.join('')}</div>
+  <div class="calley" aria-hidden="true">Menos<i class="c0"></i><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>Más</div>
+  ${fd ? `<div class="caldet"><div class="eyebrow">${DIAS_SEM[fd.getDay()]} ${fd.getDate()} de ${MESES[fd.getMonth()]}</div><b>${ss ? ss.map(s => `${esc(s.n)} · ${fmt(vol(s))} kg`).join('<br>') : 'Día de descanso'}</b></div>` : ''}
+  <div class="grid2" style="margin-top:10px"><div class="stat"><b style="color:var(--lima)">${delMes.length}</b><span>días entrenados este mes</span></div><div class="stat"><b style="color:var(--lima)">${racha} sem.</b><span>seguidas con 3 o más sesiones</span></div></div></section>`;
+}
 function vRegistro() {
   const mias = S.filter(s => s.u === YO).sort((a, b) => b.t - a.t);
   if (!mias.length) return `<div class="top"><div><div class="eyebrow">Registro</div><h1>Tu progreso</h1></div></div><div class="empty">Cuando termines tu primera sesión, aquí verás tu volumen semanal, tu progreso y tu historial.</div>`;
@@ -890,6 +924,7 @@ function vRegistro() {
   if (comNoLeidos().length) setTimeout(marcarLeidos);
   return `<div class="top"><div><div class="eyebrow">Registro</div><h1>Tu progreso</h1></div><span class="eyebrow">${mias.length} sesiones</span></div>
   ${vComentariosRecibidos()}
+  ${vCalendario(mias)}
   <section class="card cut"><h2>Volumen por semana</h2><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-items:end;height:130px">
   ${wk.map((v, i) => `<div style="display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:4px"><span class="small" style="text-align:center">${(v / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })}t</span><div style="height:${Math.max(3, v / mx * 90)}%;background:${i === 5 ? 'var(--lima)' : 'var(--verde)'};clip-path:polygon(0 8px,100% 0,100% 100%,0 100%)"></div></div>`).join('')}</div>
   <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:4px">${wk.map((_, i) => `<span class="eyebrow" style="text-align:center">${i === 5 ? 'Esta' : '-' + (5 - i)}</span>`).join('')}</div></section>
@@ -1879,6 +1914,8 @@ document.addEventListener('click', async ev => {
     if (s.done) { const v = e1(+s.w, +s.r); if (s.tipo === 'E' && s.w > 0 && v > it.best) { it.best = v; toast(`📈 Nuevo récord en ${it.n}: ${kg(v)}`); } startRest(it.n, it.d); return; }
     render(); return;
   }
+  if (d.calmes !== undefined) { st.calMes = Math.min(0, (st.calMes || 0) + +d.calmes); st.calDia = null; render(); return; }
+  if (d.caldia) { st.calDia = d.caldia; render(); return; }
   if (d.rest !== undefined) { if (+d.rest === 0) st.rest = null; else { st.rest.fin += 15000; st.rest.left += 15; st.rest.tot = Math.max(st.rest.tot, st.rest.left); } render(); return; }
   if (d.finish !== undefined) { if (!st.busy) finishLive(); return; }
   if (d.discard !== undefined) { st.pendingStart = undefined; if (confirmarDescartar()) { st.live = null; st.rest = null; guardarLive(); render(); } return; }

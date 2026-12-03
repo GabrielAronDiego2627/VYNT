@@ -225,6 +225,14 @@ textarea.txt{display:block;width:100%;box-sizing:border-box;font:inherit;font-si
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .marcador{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}.marc{font:700 40px/1 "Barlow Condensed",sans-serif;margin-top:6px}.marc small{font-size:20px;color:var(--mut)}.marc.lima{color:var(--lima)}
 @media (prefers-reduced-motion:reduce){.rueda .pila{transition:none}}
+/* calendario de calor */
+.cal h2{text-transform:capitalize}
+.calsem,.calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}.calsem{margin:10px 0 6px;font:600 11px/1 Barlow,sans-serif;color:var(--mut);text-align:center}
+.dia{aspect-ratio:1;width:100%;border:0;padding:0;font:700 13px/1 Barlow,sans-serif;cursor:pointer;transition:transform .15s}.dia:disabled{opacity:.35;cursor:default}
+.dia:not(:disabled):active{transform:scale(.92)}.dia.sel{outline:2px solid var(--ink);outline-offset:-2px}.dia.hoy:not(.sel){box-shadow:inset 0 -3px 0 var(--lima)}
+.c0{background:#1A211D;color:#5F6B64}.c1{background:#123A10;color:#9AA79F}.c2{background:#1F7D1A;color:#ECF3E8}.c3{background:#3DBB2E;color:#051204}.c4{background:#9BE58A;color:#051204}
+.calley{display:flex;align-items:center;justify-content:flex-end;gap:4px;margin-top:8px;font:400 11px/1 Barlow,sans-serif;color:var(--mut)}.calley i{width:12px;height:12px;display:inline-block}
+.caldet{margin-top:10px;padding:10px 12px;background:#141A16}.caldet .eyebrow{margin-bottom:4px}.caldet b{font-size:16px}
 </style></head>
 <body>
 <div class="phone" id="app">
@@ -232,5 +240,5 @@ textarea.txt{display:block;width:100%;box-sizing:border-box;font:inherit;font-si
   <div class="scr" id="scr" hidden></div>
   <nav class="tabs" id="tabs" aria-label="Secciones" hidden></nav>
 </div>
-<script type="module" src="app.js?v=28"></script>
+<script type="module" src="app.js?v=29"></script>
 </body></html>
