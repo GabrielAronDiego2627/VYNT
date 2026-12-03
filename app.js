@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=26';
+import { FORMAS } from './formas.js?v=27';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -1682,7 +1682,11 @@ function render() {
   $('scr').innerHTML = h;
   document.querySelectorAll('.rest,.celeb,.livebar').forEach(x => x.remove());
   if (st.live && !st.rest && st.tab !== 'entrenar' && !st.sheet) $('app').insertAdjacentHTML('beforeend', `<button class="rest livebar" type="button" data-go="entrenar" style="border:0;width:100%;text-align:left"><span style="flex:1">● Sesión en curso: ${esc(st.live.n)}</span><b style="font-size:16px;min-width:0">VOLVER ›</b></button>`);
-  if (st.rest) $('app').insertAdjacentHTML('beforeend', `<div class="rest" role="status"><b id="rt">${fmtT(st.rest.left)}</b><span style="flex:1">Descanso · ${esc(st.rest.n)}</span><button class="btn sm" type="button" data-rest="15">+15 s</button><button class="btn sm" type="button" data-rest="0">Saltar</button></div>`);
+  if (st.rest) $('app').insertAdjacentHTML('beforeend', `<div class="rest hexrest" role="timer" aria-label="Descanso">
+    <div class="hexd" id="hexd"><svg viewBox="0 0 180 180" aria-hidden="true"><path d="${HEX}" class="hexfondo"/><path d="${HEX}" class="hexaro" id="hexaro" pathLength="420" stroke-dasharray="420"/></svg>
+    <div class="hexnum"><b id="rt">${fmtT(st.rest.left)}</b><span>DESCANSO</span></div></div>
+    <div class="hexinfo"><span class="hexej">${esc(st.rest.n)}</span><div class="row" style="gap:8px"><button class="btn sm" type="button" data-rest="15">+15 s</button><button class="btn sm" type="button" data-rest="0">Saltar</button></div></div></div>`);
+  if (st.rest) pintaDescanso();
   if (st.celeb) $('app').insertAdjacentHTML('beforeend', vCeleb());
   if (st.confirm) $('app').insertAdjacentHTML('beforeend', vConfirm());
   document.querySelectorAll('.velo,.hoja').forEach(x => x.remove());
@@ -1700,14 +1704,21 @@ function swipeCerrar(h) {
 }
 function renderKeep(id) { const el = $(id); const pos = el ? el.selectionStart : null; render(); const n = $(id); if (n && pos != null) { n.focus(); try { n.setSelectionRange(pos, pos); } catch { } } }
 const fmtT = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const HEX = 'M90,20 L150.6,55 L150.6,125 L90,160 L29.4,125 L29.4,55 Z';
+function pintaDescanso() { // el hexágono se vacía lado a lado; en los últimos 10 s cambia de color y en los 3 últimos vibra
+  const r = st.rest; if (!r) return; const aro = $('hexaro'), caja = $('hexd'), num = $('rt');
+  if (num) num.textContent = fmtT(r.left);
+  if (aro) aro.style.strokeDashoffset = String(Math.round(420 * (1 - r.left / Math.max(1, r.tot))));
+  if (caja) { caja.classList.toggle('fin', r.left <= 10); caja.classList.toggle('tiembla', r.left > 0 && r.left <= 3); }
+}
 function startRest(n, sec) {
   if (!sec) { render(); return; }
-  st.rest = { n, left: sec, fin: Date.now() + sec * 1000 }; clearInterval(restTimer);
+  st.rest = { n, left: sec, tot: sec, fin: Date.now() + sec * 1000 }; clearInterval(restTimer);
   restTimer = setInterval(() => {
     if (!st.rest) { clearInterval(restTimer); return; }
     st.rest.left = Math.max(0, Math.round((st.rest.fin - Date.now()) / 1000));
     if (st.rest.left <= 0) { st.rest = null; clearInterval(restTimer); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch { } toast('¡A por la siguiente serie!'); render(); }
-    else { const el = $('rt'); if (el) el.textContent = fmtT(st.rest.left); }
+    else pintaDescanso();
   }, 500);
   render();
 }
@@ -1845,7 +1856,7 @@ document.addEventListener('click', async ev => {
     if (s.done) { const v = e1(+s.w, +s.r); if (s.tipo === 'E' && s.w > 0 && v > it.best) { it.best = v; toast(`📈 Nuevo récord en ${it.n}: ${kg(v)}`); } startRest(it.n, it.d); return; }
     render(); return;
   }
-  if (d.rest !== undefined) { if (+d.rest === 0) st.rest = null; else { st.rest.fin += 15000; st.rest.left += 15; } render(); return; }
+  if (d.rest !== undefined) { if (+d.rest === 0) st.rest = null; else { st.rest.fin += 15000; st.rest.left += 15; st.rest.tot = Math.max(st.rest.tot, st.rest.left); } render(); return; }
   if (d.finish !== undefined) { if (!st.busy) finishLive(); return; }
   if (d.discard !== undefined) { st.pendingStart = undefined; if (confirmarDescartar()) { st.live = null; st.rest = null; guardarLive(); render(); } return; }
   if (d.confirm) { st.confirm = false; if (d.confirm === 'si') { st.live = null; st.rest = null; guardarLive(); if (st.pendingStart !== undefined) { const p = st.pendingStart; st.pendingStart = undefined; startLive(p); return; } } render(); return; }
