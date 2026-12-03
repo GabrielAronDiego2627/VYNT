@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=34';
+import { FORMAS } from './formas.js?v=35';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -15,7 +15,8 @@ const fmt = n => Math.round(n).toLocaleString('es-ES');
 const DAY = 864e5;
 const now0 = () => { const d = new Date(); d.setHours(23, 59, 59, 0); return d.getTime(); };
 const fdate = t => new Date(t).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
-const e1 = (w, r) => r <= 1 ? w : w * (1 + r / 30);
+// 1RM estimado con Epley. Solo es fiable hasta unas 10 repeticiones (Reynolds y col., 2006): una serie más larga cuenta como 10RM.
+const e1 = (w, r) => r <= 1 ? w : w * (1 + Math.min(r, 10) / 30);
 const pad = n => String(n).padStart(2, '0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const hms = d => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
@@ -445,7 +446,7 @@ function vRangos() {
   <section class="card cut">${(() => { const ul = ultimoEntreno(u.id); return body(m => R[r.mus[m]].c, { tap: true, sel, mapa: u.mapa, label: 'Rangos por músculo', cls: m => frio(ul, m) }); })()}
   <div class="legend" style="margin-top:6px">${R.map(x => `<span><i class="sq" style="background:${x.c}"></i>${esc(x.n)}</span>`).join('')}</div>${(() => { const ul = ultimoEntreno(u.id); return MUS.some(m => frio(ul, m)) ? `<p class="small mut" style="margin:6px 0 0">Los músculos que se ven apagados llevan más de 7 días sin trabajarse.</p>` : ''; })()}</section>
   <div class="grid2" style="margin-bottom:12px">${Object.keys(GR).map(g => `<div class="stat" style="border-left-color:${R[r.grp[g]].c};display:flex;align-items:center;gap:10px">${insignia(r.grp[g], 40)}<span style="display:block"><span>${esc(g)}</span><b style="font-size:19px;display:block">${esc(R[r.grp[g]].n)}</b></span></div>`).join('')}</div>
-  ${(() => { const max = Math.max(0, ...Object.values(r.mus)); return `<section class="card cut"><div class="row between"><h2 style="margin:0">Insignias</h2><span class="eyebrow">${max + 1}/${R.length}</span></div><div class="vitrina">${R.map((x, o) => `<div class="vit${o <= max ? '' : ' off'}">${insignia(o, 52, { apagada: o > max })}<span style="color:${o <= max ? x.c : 'var(--mut)'}">${esc(x.n)}</span></div>`).join('')}</div><p class="small mut" style="margin:8px 0 0">Tu mejor rango en un músculo desbloquea su insignia.</p></section>`; })()}
+  ${(() => { const max = Math.max(0, ...Object.values(r.mus)); return `<section class="card cut"><div class="row between"><h2 style="margin:0">Insignias</h2><span class="eyebrow">${max + 1}/${R.length}</span></div><div class="vitrina">${R.map((x, o) => `<div class="vit${o <= max ? '' : ' off'}">${insignia(o, 52, { apagada: o > max })}<span style="color:${o <= max ? x.c : 'var(--mut)'}">${esc(x.n)}</span></div>`).join('')}</div><p class="small mut" style="margin:8px 0 0">Tu mejor rango en un músculo desbloquea su insignia. <button class="ayuda" type="button" data-porque="rangos">¿Cómo se calculan los rangos?</button></p></section>`; })()}
   ${u.id === YO ? vEquilibrio() : ''}
   <section class="card">${sel ? `<div class="row between" style="margin-bottom:6px"><div><div class="eyebrow">${esc(M2G[sel])}</div><h2 style="margin:0">${esc(sel)}</h2></div>${rk(r.mus[sel])}</div><button class="btn sm ghost" type="button" data-mus="" style="margin-bottom:8px">Ver todos los ejercicios</button>` : `<h2>${u.id === YO ? 'Tus ejercicios' : 'Sus ejercicios'}</h2><p class="small mut" style="margin:-4px 0 8px">Toca un músculo del mapa para filtrar.</p>`}
   ${list.length ? `<div class="list">${list.map(([n, o]) => {
@@ -534,6 +535,16 @@ function vPanel() {
    <p class="small" style="line-height:1.55;margin:0 0 10px">En el hombro, un desequilibrio entre la musculatura anterior (empuje) y la posterior (tracción) se asocia a un mayor riesgo de lesión. Además, en adultos que entrenan por ocio es habitual que el empuje domine: en un estudio con flexiones y dominadas modificadas, la relación empuje/tracción fue de 1,57 en hombres y 2,72 en mujeres (Negrete y col., 2013).</p>
    <p class="small" style="line-height:1.55;margin:0 0 10px">Cómo lo calcula VYNT: la <b>fuerza relativa</b> compara tu mejor marca (ajustada a tu peso y edad) con el estándar de cada ejercicio, así que un 1 significa que ambos lados están al mismo nivel. Si aún no hay marcas en los dos lados, se usan las <b>series de las últimas 4 semanas</b>. Se marca desequilibrio fuera de 0,8–1,25, un margen orientativo.</p>
    <p class="small mut" style="margin:0 0 14px">Fuentes: Croisier y col. (2008), Am J Sports Med 36(8):1469-75 · Negrete y col. (2013), Int J Sports Phys Ther 8(2):138-44.</p>
+   <button class="btn full" type="button" data-cerrarpanel>Entendido</button></div>`;
+  }
+  if (p.tipo === 'porque' && p.que === 'rangos') {
+    return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
+   <div class="eyebrow">La ciencia detrás</div><h2 id="pt" style="margin:2px 0 12px">Cómo se calculan los rangos</h2>
+   <p class="small" style="line-height:1.55;margin:0 0 10px"><b>1. Tu 1RM estimado.</b> De cada serie efectiva se estima el peso que podrías levantar una vez con la fórmula de <b>Epley</b>: peso × (1 + repeticiones / 30). Como solo es fiable hasta unas <b>10 repeticiones</b> (Reynolds y col., 2006), una serie más larga cuenta como si fuera de 10: sabes que puedes hacer al menos 10 con ese peso.</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px"><b>2. Ajustado a ti.</b> Cada rango tiene un peso mínimo para hombre y otro para mujer, pensado para una persona de referencia (80 kg o 65 kg, de 23 a 40 años). Tu marca se pasa a esa persona: por el peso corporal con <b>escalado alométrico</b> (peso de referencia / tu peso)<sup>0,67</sup>, porque la fuerza crece más despacio que la masa (Jaric, 2002), y por la edad con coeficientes del tipo de los que usa el powerlifting para júnior y máster (Foster y McCulloch).</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px"><b>3. Del ejercicio al músculo.</b> El rango de un músculo es el mejor de los ejercicios en los que es el principal. El de un grupo muscular es la media de sus músculos, y tu nivel general, la media de los grupos.</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px"><b>Y los kilos movidos.</b> El volumen de una sesión suma (peso + parte de tu peso corporal que mueves) × repeticiones. En los ejercicios con el propio cuerpo esa parte sale de estudios: un 64 % en las flexiones (Ebben y col., 2011) o un 95 % en dominadas y fondos (masa de los segmentos que se mueven; de Leva, 1996).</p>
+   <p class="small mut" style="margin:0 0 14px">Fuentes: Epley (1985) · Reynolds, Gordon y Robergs (2006), J Strength Cond Res 20(3):584-92 · Jaric (2002), Sports Med 32(10):615-31 · Ebben y col. (2011), J Strength Cond Res 25(10):2891-4 · de Leva (1996), J Biomech 29(9):1223-30.</p>
    <button class="btn full" type="button" data-cerrarpanel>Entendido</button></div>`;
   }
   if (p.tipo === 'porque' && p.que === 'volumen') {
