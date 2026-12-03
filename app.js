@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=29';
+import { FORMAS } from './formas.js?v=30';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -844,6 +844,68 @@ async function finishLive() {
   st.busy = false; render(); estadoRed();
   if (offline) toast('Sin conexión: la sesión se ha guardado en el móvil y se subirá sola.');
 }
+/* tarjeta para stories (9:16): se dibuja en un canvas de 1080 × 1920 y se comparte como imagen */
+function mapaStory(hoy, r) {
+  const F = FORMAS[ME.mapa_muscular === 'Mujer' ? 'mujer' : 'hombre'];
+  const pts = L => L.map(p => p.join(',')).join(' '), espejo = ['', ' transform="translate(200,0) scale(-1,1)"'];
+  const pelo = L => L ? espejo.map(t => `<g${t}><polygon fill="#1E2622" points="${pts(L)}"/></g>`).join('') : '';
+  const vista = (parts, ox, back) => {
+    let g = `<g transform="translate(${ox},0)">${back ? '' : pelo(F.pelo_frente)}<polygon fill="#141A16" stroke="#25302A" stroke-width="1" points="${pts(F.sil)}"/>`;
+    espejo.forEach(t => { g += `<g${t}>` + parts.map(([m, ps]) => ps.map(pl => `<polygon fill="${hoy.has(m) ? R[r.mus[m]].c : '#2A3530'}" stroke="#070908" stroke-width="0.8" points="${pts(pl)}"/>`).join('')).join('') + '</g>'; });
+    return g + (back ? pelo(F.pelo_espalda) + (F.coleta ? `<polygon fill="#1E2622" points="${pts(F.coleta)}"/>` : '') : pelo(F.flequillo)) + '</g>';
+  };
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="786" height="1050" viewBox="34 0 262 350">${vista(F.front, 0, false)}${vista(F.back, 130, true)}</svg>`;
+}
+const svgImg = svg => new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ko; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+async function crearStory(c) {
+  const K = 3, cv = document.createElement('canvas'); cv.width = 360 * K; cv.height = 640 * K;
+  const g = cv.getContext('2d'); g.scale(K, K);
+  try { await Promise.all(['700 52px "Barlow Condensed"', '600 12px Barlow', '700 22px Barlow', '400 11px Barlow'].map(f => document.fonts.load(f))); } catch { }
+  const COND = '"Barlow Condensed", "Arial Narrow", sans-serif', BAR = 'Barlow, Arial, sans-serif';
+  const chaflan = (x, y, w, h, k, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w - k, y); g.lineTo(x + w, y + k); g.lineTo(x + w, y + h); g.lineTo(x + k, y + h); g.lineTo(x, y + h - k); g.closePath(); g.fill(); };
+  const texto = (t, x, y, font, col, esp = 0, al = 'left') => { g.font = font; g.fillStyle = col; g.textAlign = al; try { g.letterSpacing = esp + 'px'; } catch { } g.fillText(t, x, y); try { g.letterSpacing = '0px'; } catch { } };
+  g.fillStyle = '#070908'; g.fillRect(0, 0, 360, 640);
+  g.strokeStyle = 'rgba(61,187,46,.07)'; g.lineWidth = 1;
+  for (let x = 0; x <= 360; x += 20) { g.beginPath(); g.moveTo(x + .5, 0); g.lineTo(x + .5, 640); g.stroke(); }
+  for (let y = 0; y <= 640; y += 20) { g.beginPath(); g.moveTo(0, y + .5); g.lineTo(360, y + .5); g.stroke(); }
+  g.save(); g.globalAlpha = .06; g.strokeStyle = '#3DBB2E'; g.lineWidth = 14 * 4.2; g.lineJoin = 'miter'; g.beginPath(); g.moveTo(210 + 42, 120 + 42); g.lineTo(210 + 210, 120 + 378); g.lineTo(210 + 378, 120 + 42); g.stroke(); g.restore();
+  chaflan(20, 22, 30, 30, 8, '#3DBB2E'); texto('V', 35, 45, `700 20px ${COND}`, '#051204', 0, 'center'); texto('VYNT', 58, 44, `700 20px ${COND}`, '#ECF3E8', 3.6);
+  const f = new Date(c.s.t), dia = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'][f.getDay()] + ' ' + f.getDate() + ' ' + MESES[f.getMonth()].slice(0, 3).toUpperCase();
+  texto(dia, 340, 42, `600 12px ${BAR}`, '#9AA79F', 1.7, 'right');
+  texto(((ME.nombre || '').split(' ')[0] || 'VYNT').toUpperCase() + ' HA ENTRENADO', 20, 84, `600 12px ${BAR}`, '#3DBB2E', 2.4);
+  let tam = 52, nom = (c.s.n || 'Sesión').toUpperCase(); g.font = `700 ${tam}px ${COND}`; while (g.measureText(nom).width > 320 && tam > 30) { tam -= 2; g.font = `700 ${tam}px ${COND}`; }
+  texto(nom, 20, 84 + tam * .95, `700 ${tam}px ${COND}`, '#ECF3E8', 1);
+  const r = ranks(YO), hoy = musculosSesion(c.s);
+  const mapa = await svgImg(mapaStory(hoy, r)); g.drawImage(mapa, 68, 150, 224, 299);
+  const sers = c.s.series.filter(x => x.tipo === 'E').length, v = vol(c.s);
+  [[v >= 1000 ? (v / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' t' : fmt(v) + ' kg', 'volumen'], [String(sers), 'series'], [c.s.dur + ' min', 'duración']].forEach(([n, l], i) => {
+    const x = 20 + i * 109.3; chaflan(x, 460, 103.3, 58, 14, '#0E1210'); texto(n, x + 10, 490, `700 24px ${COND}`, '#ECF3E8'); texto(l, x + 10, 507, `400 11px ${BAR}`, '#9AA79F');
+  });
+  const top = c.ups.length ? c.ups.reduce((a, b) => b[2] > a[2] ? b : a) : null, rec = c.recs[0];
+  const [o, t1, t2] = top ? [top[2], 'SUBIDA DE RANGO · ' + R[top[2]].n.toUpperCase(), top[0].toUpperCase()]
+    : rec ? [r.glob, 'NUEVO RÉCORD', (rec[0] + ' ' + kg(rec[1].v)).toUpperCase()]
+    : [r.glob, 'NIVEL ' + R[r.glob].n.toUpperCase(), hoy.size + ' MÚSCULOS TRABAJADOS'];
+  chaflan(20, 528, 320, 70, 14, '#3DBB2E');
+  const ins = await svgImg(insignia(o, 54).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); g.drawImage(ins, 32, 536, 54, 54);
+  texto(t1, 98, 556, `700 11px ${BAR}`, '#051204', 2);
+  let t2t = 22; g.font = `700 ${t2t}px ${COND}`; while (g.measureText(t2).width > 230 && t2t > 14) { t2t--; g.font = `700 ${t2t}px ${COND}`; }
+  texto(t2, 98, 581, `700 ${t2t}px ${COND}`, '#051204');
+  texto('ENTRENA CONMIGO', 20, 624, `600 11px ${BAR}`, '#9AA79F', 1.3); texto('VYNT-FIT.VERCEL.APP', 340, 624, `600 11px ${BAR}`, '#9AA79F', 1.3, 'right');
+  return new Promise(ok => cv.toBlob(ok, 'image/png'));
+}
+async function compartirStory() {
+  const c = st.celeb; if (!c) return;
+  st.storyBusy = true; render();
+  try {
+    const blob = await crearStory(c), file = new File([blob], 'vynt-story.png', { type: 'image/png' });
+    let hecho = false;
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Mi entreno en VYNT' }); hecho = true; } catch (e) { if (e.name === 'AbortError') hecho = true; }
+    }
+    if (!hecho) { const url = URL.createObjectURL(file), a = document.createElement('a'); a.href = url; a.download = 'vynt-story.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000); toast('Imagen descargada: súbela a tus stories.'); }
+  } catch (e) { toast('No se ha podido crear la imagen.'); }
+  st.storyBusy = false; render();
+}
 function vCeleb() {
   const c = st.celeb; const top = c.ups.length ? c.ups.reduce((a, b) => b[2] > a[2] ? b : a) : null;
   return `<div class="celeb" role="dialog" aria-modal="true" aria-label="Resumen de la sesión">
@@ -856,6 +918,7 @@ function vCeleb() {
   ${c.ups.length > 1 ? `<section class="card" style="margin:0"><h2>Más subidas</h2>${c.ups.map(([m, a, b]) => `<p style="margin:4px 0">${esc(m)}: ${rk(b)}</p>`).join('')}</section>` : ''}
   ${c.nl.length ? `<section class="card" style="margin:0"><h2>Logros nuevos</h2>${c.nl.map(n => { const l = LOGROS.find(x => x.n === n); return l ? `<p style="margin:4px 0">${l.i} <b>${esc(n)}</b> · <span class="mut">${esc(l.d)}</span></p>` : ''; }).join('')}</section>` : ''}
   ${c.offline ? '<div class="sugbox baja" style="margin:0"><p class="small" style="margin:0">Sin conexión: la sesión está guardada en el móvil y se subirá sola cuando vuelvas a tener red. Tus amigos la verán entonces.</p></div>' : ''}
+  <button class="btn full" type="button" data-story ${st.storyBusy ? 'disabled' : ''}>${st.storyBusy ? 'Creando imagen…' : 'Compartir en stories'}</button>
   <button class="btn pri full" type="button" data-celeb>Continuar</button></div>`;
 }
 function vLogro(n) {
@@ -1914,6 +1977,7 @@ document.addEventListener('click', async ev => {
     if (s.done) { const v = e1(+s.w, +s.r); if (s.tipo === 'E' && s.w > 0 && v > it.best) { it.best = v; toast(`📈 Nuevo récord en ${it.n}: ${kg(v)}`); } startRest(it.n, it.d); return; }
     render(); return;
   }
+  if (d.story !== undefined) { compartirStory(); return; }
   if (d.calmes !== undefined) { st.calMes = Math.min(0, (st.calMes || 0) + +d.calmes); st.calDia = null; render(); return; }
   if (d.caldia) { st.calDia = d.caldia; render(); return; }
   if (d.rest !== undefined) { if (+d.rest === 0) st.rest = null; else { st.rest.fin += 15000; st.rest.left += 15; st.rest.tot = Math.max(st.rest.tot, st.rest.left); } render(); return; }
