@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=25';
+import { FORMAS } from './formas.js?v=26';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -314,6 +314,13 @@ async function guardarLogros() { // guarda en OBTIENE los logros nuevos
 }
 
 /* cuerpo */
+function ultimoEntreno(uid) { // fecha de la última sesión que trabajó cada músculo (principal o secundario)
+  const u = {};
+  S.filter(s => s.u === uid).forEach(s => s.series.forEach(x => { if (x.tipo !== 'E' || !EX[x.ex]) return; const e = EX[x.ex]; [e.p, ...e.s].forEach(m => { if (!(u[m] >= s.t)) u[m] = s.t; }); }));
+  return u;
+}
+const frio = (u, m) => { if (!u[m]) return ''; const d = (Date.now() - u[m]) / DAY; return d <= 7 ? '' : d <= 10 ? ' frio1' : d <= 14 ? ' frio2' : ' frio3'; }; // se apaga si lleva más de 7 días sin trabajarse
+function musculosSesion(s) { const m = new Set(); s.series.forEach(x => { if (x.tipo === 'E' && EX[x.ex]) { m.add(EX[x.ex].p); EX[x.ex].s.forEach(y => m.add(y)); } }); return m; }
 function body(fill, o = {}) {
   const F = FORMAS[(o.mapa || (ME && ME.mapa_muscular)) === 'Mujer' ? 'mujer' : 'hombre'];
   const pts = L => L.map(p => p.join(',')).join(' ');
@@ -323,7 +330,7 @@ function body(fill, o = {}) {
     let g = `<g transform="translate(${ox},0)">${back ? '' : pelo(F.pelo_frente)}<polygon class="sil" points="${pts(F.sil)}"/>`;
     espejo.forEach(t => {
       g += `<g ${t}>`;
-      parts.forEach(([m, polys]) => polys.forEach(pl => { g += `<polygon class="m${o.sel === m ? ' on' : ''}" data-m="${esc(m)}" points="${pts(pl)}" fill="${fill(m)}"><title>${esc(m)}</title></polygon>`; }));
+      parts.forEach(([m, polys]) => polys.forEach(pl => { g += `<polygon class="m${o.sel === m ? ' on' : ''}${o.cls ? o.cls(m) : ''}" data-m="${esc(m)}" points="${pts(pl)}" fill="${fill(m)}" style="--c:${fill(m)}"><title>${esc(m)}</title></polygon>`; }));
       g += '</g>';
     });
     if (back) g += pelo(F.pelo_espalda) + (F.coleta ? `<polygon class="pelo" points="${pts(F.coleta)}"/>` : ''); else g += pelo(F.flequillo);
@@ -430,8 +437,8 @@ function vRangos() {
   const top = R.length - 1;
   return `<div class="top"><div><div class="eyebrow">Mapa de rangos</div><h1>${u.id === YO ? 'Tus rangos' : esc(u.n)}</h1></div>${rk(r.glob, 'Nivel ' + R[r.glob].n)}</div>
   ${U.length > 1 ? `<div class="chips" role="group" aria-label="Ver los rangos de">${U.map(x => `<button class="chip" type="button" data-who="${x.id}" aria-pressed="${st.who === x.id}">${x.id === YO ? 'Tú' : esc(x.n)}</button>`).join('')}</div>` : ''}
-  <section class="card cut">${body(m => R[r.mus[m]].c, { tap: true, sel, mapa: u.mapa, label: 'Rangos por músculo' })}
-  <div class="legend" style="margin-top:6px">${R.map(x => `<span><i class="sq" style="background:${x.c}"></i>${esc(x.n)}</span>`).join('')}</div></section>
+  <section class="card cut">${(() => { const ul = ultimoEntreno(u.id); return body(m => R[r.mus[m]].c, { tap: true, sel, mapa: u.mapa, label: 'Rangos por músculo', cls: m => frio(ul, m) }); })()}
+  <div class="legend" style="margin-top:6px">${R.map(x => `<span><i class="sq" style="background:${x.c}"></i>${esc(x.n)}</span>`).join('')}</div>${(() => { const ul = ultimoEntreno(u.id); return MUS.some(m => frio(ul, m)) ? `<p class="small mut" style="margin:6px 0 0">Los músculos que se ven apagados llevan más de 7 días sin trabajarse.</p>` : ''; })()}</section>
   <div class="grid2" style="margin-bottom:12px">${Object.keys(GR).map(g => `<div class="stat" style="border-left-color:${R[r.grp[g]].c};display:flex;align-items:center;gap:10px">${insignia(r.grp[g], 40)}<span style="display:block"><span>${esc(g)}</span><b style="font-size:19px;display:block">${esc(R[r.grp[g]].n)}</b></span></div>`).join('')}</div>
   ${(() => { const max = Math.max(0, ...Object.values(r.mus)); return `<section class="card cut"><div class="row between"><h2 style="margin:0">Insignias</h2><span class="eyebrow">${max + 1}/${R.length}</span></div><div class="vitrina">${R.map((x, o) => `<div class="vit${o <= max ? '' : ' off'}">${insignia(o, 52, { apagada: o > max })}<span style="color:${o <= max ? x.c : 'var(--mut)'}">${esc(x.n)}</span></div>`).join('')}</div><p class="small mut" style="margin:8px 0 0">Tu mejor rango en un músculo desbloquea su insignia.</p></section>`; })()}
   ${u.id === YO ? vEquilibrio() : ''}
@@ -841,6 +848,9 @@ function vCeleb() {
   return `<div class="celeb" role="dialog" aria-modal="true" aria-label="Resumen de la sesión">
   ${top ? `<div class="eyebrow" style="color:${R[top[2]].c}">Subida de rango</div><div class="subida" style="--c:${R[top[2]].c}"><i class="sflash" aria-hidden="true"></i><i class="saro" aria-hidden="true"></i>${insignia(top[2], 132, { anim: true })}</div><div class="stxt"><div class="bigrank" style="color:${R[top[2]].c}">${esc(R[top[2]].n)}</div><p style="margin:0">${esc(top[0])}: de ${esc(R[top[1]].n)} a ${esc(R[top[2]].n)}</p></div>` : `<div class="eyebrow">Sesión guardada</div><div class="bigrank">${esc(c.s.n)}</div>`}
   <div class="grid3"><div class="stat"><b>${c.s.dur}</b><span>minutos</span></div><div class="stat"><b>${fmt(vol(c.s))}</b><span>kg movidos</span></div><div class="stat"><b>${c.recs.length}</b><span>récords</span></div></div>
+  ${(() => { const hoy = musculosSesion(c.s); if (!hoy.size) return ''; const r = ranks(YO), ul = ultimoEntreno(YO), alguno = MUS.some(m => frio(ul, m));
+    return `<section class="card cut" style="margin:0"><h2>Músculos de hoy</h2><div style="max-width:250px;margin:0 auto">${body(m => r.mus[m] > 0 || ul[m] ? R[r.mus[m]].c : '#26302B', { label: 'Músculos trabajados hoy', cls: m => hoy.has(m) ? ' late' : frio(ul, m) })}</div>
+    <div class="legend" style="margin-top:4px"><span><i class="sq late-sq"></i>Trabajados hoy</span>${alguno ? '<span><i class="sq" style="background:#5F6B64"></i>Más de 7 días sin trabajar</span>' : ''}</div></section>`; })()}
   ${c.recs.length ? `<section class="card" style="margin:0"><h2>Nuevos récords</h2>${c.recs.map(([n, o]) => `<p style="margin:4px 0">📈 <b>${esc(n)}</b> · ${kg(o.v)}</p>`).join('')}</section>` : ''}
   ${c.ups.length > 1 ? `<section class="card" style="margin:0"><h2>Más subidas</h2>${c.ups.map(([m, a, b]) => `<p style="margin:4px 0">${esc(m)}: ${rk(b)}</p>`).join('')}</section>` : ''}
   ${c.nl.length ? `<section class="card" style="margin:0"><h2>Logros nuevos</h2>${c.nl.map(n => { const l = LOGROS.find(x => x.n === n); return l ? `<p style="margin:4px 0">${l.i} <b>${esc(n)}</b> · <span class="mut">${esc(l.d)}</span></p>` : ''; }).join('')}</section>` : ''}
