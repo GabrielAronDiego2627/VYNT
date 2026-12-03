@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=24';
+import { FORMAS } from './formas.js?v=25';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -367,7 +367,7 @@ function miniMapa(e) { // para los ejercicios sin foto: la vista del cuerpo dond
   ['', 'transform="translate(200,0) scale(-1,1)"'].forEach(t => { g += `<g ${t}>` + parts.map(([m, ps]) => ps.map(pl => `<polygon points="${pts(pl)}" fill="${m === e.p ? 'var(--rojo)' : e.s.includes(m) ? 'var(--rojo2)' : '#3A4540'}"/>`).join('')).join('') + '</g>'; });
   return `<svg viewBox="40 0 120 300" aria-hidden="true">${g}</svg>`;
 }
-const mini = n => { const e = EX[n]; if (!e) return ''; return `<span class="thumb${e.f ? '' : ' map'}">${e.f ? `<img src="${esc(e.f)}/mini.jpg" alt="" loading="lazy" decoding="async" width="56" height="56">` : miniMapa(e)}</span>`; };
+const mini = n => { const e = EX[n]; if (!e) return ''; return `<span class="thumb${e.f ? '' : ' map'}">${e.f ? `<img src="${esc(e.f)}/ilu.jpg" alt="" loading="lazy" decoding="async" width="56" height="56">` : miniMapa(e)}</span>`; };
 
 /* estado y navegación */
 const st = { tab: 'inicio', who: null, mus: null, seg: 'vynt', feed: 'act', rankBy: 'vol', prog: null, sheet: null, live: null, rest: null, celeb: null, busy: false, auth: 'in', nombres: {} };
