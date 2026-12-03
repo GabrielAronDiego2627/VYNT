@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=22';
+import { FORMAS } from './formas.js?v=23';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -331,7 +331,33 @@ function body(fill, o = {}) {
   };
   return `<svg class="body-map${o.tap ? ' tap' : ''}" viewBox="34 0 262 372" role="img" aria-label="${esc(o.label || 'Mapa muscular')}">${view(F.front, 'FRENTE', 0, false)}${view(F.back, 'ESPALDA', 130, true)}</svg>`;
 }
-const rk = (o, txt) => `<span class="rank" style="background:${R[o].c}">${R[o].i} ${esc(txt || R[o].n)}</span>`;
+/* INSIGNIAS DE RANGO: hexágono tallado en facetas del color del rango, con sus galones */
+const mezclaColor = (c, t, f) => { const a = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), b = [1, 3, 5].map(i => parseInt(t.slice(i, i + 2), 16)); return '#' + a.map((x, i) => Math.round(x + (b[i] - x) * f).toString(16).padStart(2, '0')).join(''); };
+const tono = (c, f) => f > 0 ? mezclaColor(c, '#ffffff', f) : mezclaColor(c, '#000000', -f);
+const GT = 'stroke="currentColor" stroke-width="2.6" fill="none" stroke-linejoin="miter" stroke-linecap="square"';
+const galon = y => `<path d="M5,${y + 4} L12,${y} L19,${y + 4}" ${GT}/>`;
+const GALONES = [ // un rombo, 1, 2 y 3 galones, 3 galones con barra, estrella con 2 galones y la V de VYNT
+  '<rect x="9" y="9" width="6" height="6" fill="currentColor" transform="rotate(45 12 12)"/>',
+  galon(10), galon(7) + galon(12), galon(5) + galon(10) + galon(15),
+  `<path d="M5,4 L19,4" ${GT}/>` + galon(8) + galon(13) + galon(17),
+  '<polygon points="12,1 13.4,6.6 19,8 13.4,9.4 12,15 10.6,9.4 5,8 10.6,6.6" fill="currentColor"/>' + galon(13) + galon(18),
+  `<path d="M5,6 L12,19 L19,6" ${GT.replace('2.6', '3.4')}/>`];
+const iconoRango = (o, size = 14) => `<svg class="ico-rango" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${GALONES[Math.max(0, Math.min(6, o))]}</svg>`;
+function insignia(o, size = 64, opc = {}) {
+  o = Math.max(0, Math.min(R.length - 1, o)); const c = opc.apagada ? '#3A4540' : R[o].c, cx = 50, cy = 52, r = 40, ri = r * 0.46;
+  const pt = (rad, k) => [cx + rad * Math.cos((-90 + 60 * k) * Math.PI / 180), cy + rad * Math.sin((-90 + 60 * k) * Math.PI / 180)];
+  const P = l => l.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ');
+  const partes = [];
+  if (o >= 3) [-1, 1].forEach(s => partes.push([[[cx + s * 38, cy - 6], [cx + s * 49, cy - 14], [cx + s * 44, cy + 10]], tono(c, -0.35)]));
+  if (o >= 5) [-1, 0, 1].forEach(k => { const x = cx + k * 14; partes.push([[[x - 6, cy - 36], [x, cy - 50 - (k ? 0 : 4)], [x + 6, cy - 36]], tono(c, 0.25)]); });
+  [0.42, 0.15, -0.25, -0.45, -0.2, 0.25].forEach((f, k) => partes.push([[pt(r, k), pt(r, k + 1), pt(ri, k + 1), pt(ri, k)], tono(c, f)]));
+  [0.55, 0.35, 0.1, -0.1, 0.2, 0.45].forEach((f, k) => partes.push([[pt(ri, k), pt(ri, k + 1), [cx, cy]], tono(c, f)]));
+  const anim = opc.anim ? (j => { const sx = (j * 37 % 2 ? 1 : -1) * (60 + (j * 53) % 80), sy = (j * 29 % 3 ? -1 : 1) * (60 + (j * 71) % 80); return ` class="faceta" style="--tx:${sx}px;--ty:${sy}px;--r:${(j * 97) % 360 - 180}deg;animation-delay:${j * 55}ms"`; }) : () => '';
+  const icon = opc.apagada ? '' : `<g transform="translate(32.6,34.6) scale(1.45)" style="color:#070908"${opc.anim ? ' class="faceta" style="--tx:0px;--ty:0px;--r:0deg;animation-delay:' + partes.length * 55 + 'ms;color:#070908"' : ''}>${GALONES[o]}</g>`;
+  return `<svg class="insignia" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="Rango ${esc(R[o].n)}" style="overflow:visible">${partes.map(([p, col], j) => `<polygon points="${P(p)}" fill="${col}" stroke="#070908" stroke-width="0.8"${anim(j)}/>`).join('')}${icon}</svg>`;
+}
+
+const rk = (o, txt) => `<span class="rank" style="background:${R[o].c}">${iconoRango(o, 14)}${esc(txt || R[o].n)}</span>`;
 const fotoSrc = (f, k) => `${f}/${k}.jpg`;
 function miniMapa(e) { // para los ejercicios sin foto: la vista del cuerpo donde está su músculo principal
   const F = FORMAS[ME && ME.mapa_muscular === 'Mujer' ? 'mujer' : 'hombre'];
@@ -406,7 +432,8 @@ function vRangos() {
   ${U.length > 1 ? `<div class="chips" role="group" aria-label="Ver los rangos de">${U.map(x => `<button class="chip" type="button" data-who="${x.id}" aria-pressed="${st.who === x.id}">${x.id === YO ? 'Tú' : esc(x.n)}</button>`).join('')}</div>` : ''}
   <section class="card cut">${body(m => R[r.mus[m]].c, { tap: true, sel, mapa: u.mapa, label: 'Rangos por músculo' })}
   <div class="legend" style="margin-top:6px">${R.map(x => `<span><i class="sq" style="background:${x.c}"></i>${esc(x.n)}</span>`).join('')}</div></section>
-  <div class="grid2" style="margin-bottom:12px">${Object.keys(GR).map(g => `<div class="stat" style="border-left-color:${R[r.grp[g]].c}"><span>${esc(g)}</span><b style="font-size:19px">${R[r.grp[g]].i} ${esc(R[r.grp[g]].n)}</b></div>`).join('')}</div>
+  <div class="grid2" style="margin-bottom:12px">${Object.keys(GR).map(g => `<div class="stat" style="border-left-color:${R[r.grp[g]].c};display:flex;align-items:center;gap:10px">${insignia(r.grp[g], 40)}<span style="display:block"><span>${esc(g)}</span><b style="font-size:19px;display:block">${esc(R[r.grp[g]].n)}</b></span></div>`).join('')}</div>
+  ${(() => { const max = Math.max(0, ...Object.values(r.mus)); return `<section class="card cut"><div class="row between"><h2 style="margin:0">Insignias</h2><span class="eyebrow">${max + 1}/${R.length}</span></div><div class="vitrina">${R.map((x, o) => `<div class="vit${o <= max ? '' : ' off'}">${insignia(o, 52, { apagada: o > max })}<span style="color:${o <= max ? x.c : 'var(--mut)'}">${esc(x.n)}</span></div>`).join('')}</div><p class="small mut" style="margin:8px 0 0">Tu mejor rango en un músculo desbloquea su insignia.</p></section>`; })()}
   ${u.id === YO ? vEquilibrio() : ''}
   <section class="card">${sel ? `<div class="row between" style="margin-bottom:6px"><div><div class="eyebrow">${esc(M2G[sel])}</div><h2 style="margin:0">${esc(sel)}</h2></div>${rk(r.mus[sel])}</div><button class="btn sm ghost" type="button" data-mus="" style="margin-bottom:8px">Ver todos los ejercicios</button>` : `<h2>${u.id === YO ? 'Tus ejercicios' : 'Sus ejercicios'}</h2><p class="small mut" style="margin:-4px 0 8px">Toca un músculo del mapa para filtrar.</p>`}
   ${list.length ? `<div class="list">${list.map(([n, o]) => {
@@ -812,7 +839,7 @@ async function finishLive() {
 function vCeleb() {
   const c = st.celeb; const top = c.ups.length ? c.ups.reduce((a, b) => b[2] > a[2] ? b : a) : null;
   return `<div class="celeb" role="dialog" aria-modal="true" aria-label="Resumen de la sesión">
-  ${top ? `<div class="eyebrow" style="color:${R[top[2]].c}">Subida de rango</div><div class="bigrank" style="color:${R[top[2]].c}">${R[top[2]].i} ${esc(R[top[2]].n)}</div><p style="margin:0">${esc(top[0])}: de ${esc(R[top[1]].n)} a ${esc(R[top[2]].n)}</p>` : `<div class="eyebrow">Sesión guardada</div><div class="bigrank">${esc(c.s.n)}</div>`}
+  ${top ? `<div class="eyebrow" style="color:${R[top[2]].c}">Subida de rango</div><div style="margin:6px 0">${insignia(top[2], 96)}</div><div class="bigrank" style="color:${R[top[2]].c}">${esc(R[top[2]].n)}</div><p style="margin:0">${esc(top[0])}: de ${esc(R[top[1]].n)} a ${esc(R[top[2]].n)}</p>` : `<div class="eyebrow">Sesión guardada</div><div class="bigrank">${esc(c.s.n)}</div>`}
   <div class="grid3"><div class="stat"><b>${c.s.dur}</b><span>minutos</span></div><div class="stat"><b>${fmt(vol(c.s))}</b><span>kg movidos</span></div><div class="stat"><b>${c.recs.length}</b><span>récords</span></div></div>
   ${c.recs.length ? `<section class="card" style="margin:0"><h2>Nuevos récords</h2>${c.recs.map(([n, o]) => `<p style="margin:4px 0">📈 <b>${esc(n)}</b> · ${kg(o.v)}</p>`).join('')}</section>` : ''}
   ${c.ups.length > 1 ? `<section class="card" style="margin:0"><h2>Más subidas</h2>${c.ups.map(([m, a, b]) => `<p style="margin:4px 0">${esc(m)}: ${rk(b)}</p>`).join('')}</section>` : ''}
