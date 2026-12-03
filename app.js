@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=27';
+import { FORMAS } from './formas.js?v=28';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -740,6 +740,7 @@ function vLive() {
   const L = st.live; const el = Math.floor((Date.now() - L.t0) / 60000);
   const o = objDe(L.obj), ver = ME.mostrar_sugerencias !== false, pg = primerosDeGrupo(L.items);
   return `<div class="top"><div><div class="eyebrow">En curso · ${el} min · ${esc(o.n)}</div><h1>${esc(L.n)}</h1></div><button class="btn pri sm" type="button" data-finish ${st.busy ? 'disabled' : ''}>${st.busy ? 'Guardando…' : 'Terminar'}</button></div>
+  <section class="card cut marcador"><div><div class="small mut">Volumen de la sesión</div><div class="marc">${rueda('livevol', volLive(L))}<small> kg</small></div></div><div style="text-align:right"><div class="small mut">Series</div><div class="marc lima">${rueda('liveser', seriesLive(L))}</div></div></section>
   ${L.items.length ? '' : '<div class="empty" style="margin-bottom:12px">Añade el primer ejercicio para empezar.</div>'}
   ${L.items.map((it, i) => `<section class="card cut"><div class="row between"><button class="back" type="button" data-ex="${esc(it.n)}" style="color:var(--ink);font-size:17px">${esc(it.n)} ›</button><button class="btn sm ghost" type="button" data-rmit="${i}" aria-label="Quitar ${esc(it.n)}">✕</button></div>
    <p class="small mut" style="margin:0 0 2px">Objetivo: ${o.rmin}–${o.rmax} reps · RPE ${o.rpemin}–${o.rpemax} · Descanso ${it.d}s</p>
@@ -847,7 +848,7 @@ function vCeleb() {
   const c = st.celeb; const top = c.ups.length ? c.ups.reduce((a, b) => b[2] > a[2] ? b : a) : null;
   return `<div class="celeb" role="dialog" aria-modal="true" aria-label="Resumen de la sesión">
   ${top ? `<div class="eyebrow" style="color:${R[top[2]].c}">Subida de rango</div><div class="subida" style="--c:${R[top[2]].c}"><i class="sflash" aria-hidden="true"></i><i class="saro" aria-hidden="true"></i>${insignia(top[2], 132, { anim: true })}</div><div class="stxt"><div class="bigrank" style="color:${R[top[2]].c}">${esc(R[top[2]].n)}</div><p style="margin:0">${esc(top[0])}: de ${esc(R[top[1]].n)} a ${esc(R[top[2]].n)}</p></div>` : `<div class="eyebrow">Sesión guardada</div><div class="bigrank">${esc(c.s.n)}</div>`}
-  <div class="grid3"><div class="stat"><b>${c.s.dur}</b><span>minutos</span></div><div class="stat"><b>${fmt(vol(c.s))}</b><span>kg movidos</span></div><div class="stat"><b>${c.recs.length}</b><span>récords</span></div></div>
+  <div class="grid3"><div class="stat"><b>${c.s.dur}</b><span>minutos</span></div><div class="stat"><b>${rueda('celkg' + c.s.t, vol(c.s), 0)}</b><span>kg movidos</span></div><div class="stat"><b>${c.recs.length}</b><span>récords</span></div></div>
   ${(() => { const hoy = musculosSesion(c.s); if (!hoy.size) return ''; const r = ranks(YO), ul = ultimoEntreno(YO), alguno = MUS.some(m => frio(ul, m));
     return `<section class="card cut" style="margin:0"><h2>Músculos de hoy</h2><div style="max-width:250px;margin:0 auto">${body(m => r.mus[m] > 0 || ul[m] ? R[r.mus[m]].c : '#26302B', { label: 'Músculos trabajados hoy', cls: m => hoy.has(m) ? ' late' : frio(ul, m) })}</div>
     <div class="legend" style="margin-top:4px"><span><i class="sq late-sq"></i>Trabajados hoy</span>${alguno ? '<span><i class="sq" style="background:#5F6B64"></i>Más de 7 días sin trabajar</span>' : ''}</div></section>`; })()}
@@ -1694,6 +1695,7 @@ function render() {
   else if (st.logro) { $('app').insertAdjacentHTML('beforeend', vLogro(st.logro)); const h = $('hoja'); if (h) { h.querySelector('[data-cerrarlogro].btn').focus({ preventScroll: true }); swipeCerrar(h); } }
   clearInterval(fotoTimer); const f = document.querySelector('.foto');
   if (f) { let k = 0; fotoTimer = setInterval(() => { k = 1 - k; const im = f.querySelectorAll('img'); im[1].style.opacity = k; f.querySelector('.paso').textContent = k ? 'Final' : 'Inicio'; }, 1200); }
+  animaRuedas();
   if (st.live) guardarLive();
 }
 function swipeCerrar(h) {
@@ -1704,6 +1706,27 @@ function swipeCerrar(h) {
 }
 function renderKeep(id) { const el = $(id); const pos = el ? el.selectionStart : null; render(); const n = $(id); if (n && pos != null) { n.focus(); try { n.setSelectionRange(pos, pos); } catch { } } }
 const fmtT = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+/* números de marcador: cada cifra rueda desde su valor anterior */
+const PREV_RUEDA = {};
+function rueda(k, n, desde) {
+  const txt = fmt(n), old = PREV_RUEDA[k] ?? (desde !== undefined ? fmt(desde) : txt);
+  const ch = [...txt], oc = [...old], off = oc.length - ch.length;
+  const cols = ch.map((c, i) => {
+    if (!/[0-9]/.test(c)) return `<span>${c}</span>`;
+    const o = oc[i + off]; const d0 = /[0-9]/.test(o || '') ? +o : 0;
+    return `<span class="col"><span class="pila" data-d="${c}" style="transform:translateY(-${d0 * 10}%)">${'0123456789'.split('').map(x => `<span>${x}</span>`).join('')}</span></span>`;
+  }).join('');
+  return `<span class="rueda" data-k="${k}" data-v="${txt}"><span class="vh">${txt}</span><span aria-hidden="true">${cols}</span></span>`;
+}
+function animaRuedas() {
+  const els = document.querySelectorAll('.rueda'); if (!els.length) return;
+  requestAnimationFrame(() => requestAnimationFrame(() => els.forEach(el => {
+    el.querySelectorAll('.pila').forEach(p => { p.style.transform = `translateY(-${+p.dataset.d * 10}%)`; });
+    PREV_RUEDA[el.dataset.k] = el.dataset.v;
+  })));
+}
+const volLive = L => L.items.reduce((a, it) => a + it.sets.filter(x => x.done && x.tipo === 'E').reduce((b, x) => b + (+x.w || 0) * (+x.r || 0), 0), 0);
+const seriesLive = L => L.items.reduce((a, it) => a + it.sets.filter(x => x.done && x.tipo === 'E').length, 0);
 const HEX = 'M90,20 L150.6,55 L150.6,125 L90,160 L29.4,125 L29.4,55 Z';
 function pintaDescanso() { // el hexágono se vacía lado a lado; en los últimos 10 s cambia de color y en los 3 últimos vibra
   const r = st.rest; if (!r) return; const aro = $('hexaro'), caja = $('hexd'), num = $('rt');

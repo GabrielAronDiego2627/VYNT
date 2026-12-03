@@ -218,6 +218,13 @@ textarea.txt{display:block;width:100%;box-sizing:border-box;font:inherit;font-si
 .hexd.tiembla{animation:tiembla .35s linear infinite}@keyframes tiembla{0%,100%{transform:none}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
 .hexinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}.hexej{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.hexd.tiembla{animation:none}.hexaro{transition:none}}
+/* números de marcador */
+.rueda{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:inherit!important;color:inherit!important}.rueda .col{display:inline-block;height:1em;line-height:1;overflow:hidden;vertical-align:-.16em}
+.rueda .pila{display:flex;flex-direction:column;transition:transform .7s cubic-bezier(.2,.9,.25,1.15)}.rueda .pila>span{height:1em;line-height:1}
+.rueda span{font-size:inherit!important;color:inherit!important;margin:0!important;font-weight:inherit!important;letter-spacing:0!important}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.marcador{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}.marc{font:700 40px/1 "Barlow Condensed",sans-serif;margin-top:6px}.marc small{font-size:20px;color:var(--mut)}.marc.lima{color:var(--lima)}
+@media (prefers-reduced-motion:reduce){.rueda .pila{transition:none}}
 </style></head>
 <body>
 <div class="phone" id="app">
@@ -225,5 +232,5 @@ textarea.txt{display:block;width:100%;box-sizing:border-box;font:inherit;font-si
   <div class="scr" id="scr" hidden></div>
   <nav class="tabs" id="tabs" aria-label="Secciones" hidden></nav>
 </div>
-<script type="module" src="app.js?v=27"></script>
+<script type="module" src="app.js?v=28"></script>
 </body></html>
