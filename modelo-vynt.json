@@ -57,6 +57,7 @@
         "Descripción",
         "Plano",
         "Articulaciones",
+        "Fracción peso corporal",
         "Id creador"
       ],
       "clave": [
@@ -205,6 +206,27 @@
       "foranea": [],
       "x": 1010,
       "y": 600
+    },
+    {
+      "id": "comentario",
+      "nombre": "COMENTARIO",
+      "atributos": [
+        "Id comentario",
+        "Fecha",
+        "Texto",
+        "Leído",
+        "Id usuario",
+        "Id sesión"
+      ],
+      "clave": [
+        "Id comentario"
+      ],
+      "foranea": [
+        "Id usuario",
+        "Id sesión"
+      ],
+      "x": 429,
+      "y": 742
     }
   ],
   "correspondencias": [
@@ -769,38 +791,59 @@
       ]
     },
     {
-      "id": "comenta",
-      "nombre": "COMENTA",
-      "atributos": [
-        "Id usuario",
-        "Id sesión",
-        "Fecha",
-        "Texto",
-        "Leído"
-      ],
-      "clave": [
-        "Id usuario",
-        "Id sesión",
-        "Fecha"
-      ],
-      "foranea": [
-        "Id usuario",
-        "Id sesión"
-      ],
-      "x": 400,
-      "y": 850,
+      "id": "escribe",
+      "nombre": "ESCRIBE",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 430,
+      "y": 640,
       "conexiones": [
         {
           "entidad": "usuario",
-          "cardinalidad": "M",
+          "cardinalidad": "1",
           "obligatoria": false
         },
         {
-          "entidad": "sesion",
+          "entidad": "comentario",
           "cardinalidad": "N",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "recibe",
+      "nombre": "RECIBE",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 578,
+      "y": 742,
+      "conexiones": [
+        {
+          "entidad": "sesion",
+          "cardinalidad": "1",
           "obligatoria": false
+        },
+        {
+          "entidad": "comentario",
+          "cardinalidad": "N",
+          "obligatoria": true
         }
       ]
     }
-  ]
+  ],
+  "derivados": {
+    "sesion": [
+      "Volumen total (kg)"
+    ],
+    "logra": [
+      "Mejor peso (kg)",
+      "Fecha de la marca"
+    ],
+    "alcanza": [
+      "Mejor peso (kg)",
+      "Fecha de la marca"
+    ]
+  }
 }

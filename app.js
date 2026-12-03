@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=33';
+import { FORMAS } from './formas.js?v=34';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -60,7 +60,7 @@ async function cargarCatalogo() {
   R = rangos.map(r => ({ id: r.id_rango, o: r.orden - 1, n: r.nombre, c: r.color, i: r.representacion }));
   const rix = {}; R.forEach((r, i) => rix[r.id] = i);
   ejs.forEach(e => {
-    const x = { id: e.id_ejercicio, cr: e.id_creador || null, n: e.nombre, eq: e.equipamiento || '—', t: e.tipo || 'Compuesto', d: e.descripcion || '', f: e.foto, pl: e.plano_movimiento || '', ar: e.articulaciones || '', mas: [], menos: [], p: null, s: [], uh: R.map(() => 0), um: R.map(() => 0) };
+    const x = { id: e.id_ejercicio, cr: e.id_creador || null, n: e.nombre, eq: e.equipamiento || '—', t: e.tipo || 'Compuesto', d: e.descripcion || '', f: e.foto, pl: e.plano_movimiento || '', ar: e.articulaciones || '', fpc: +e.fraccion_peso_corporal || 0, mas: [], menos: [], p: null, s: [], uh: R.map(() => 0), um: R.map(() => 0) };
     EX[x.n] = x; EXID[x.id] = x;
   });
   trab.forEach(t => { const x = EXID[t.id_ejercicio]; if (!x) return; t.principal ? x.p = mn[t.id_musculo] : x.s.push(mn[t.id_musculo]); });
@@ -87,7 +87,7 @@ async function recargarPlantillas() {
   plantillas(plants, incl);
 }
 
-const SES_COLS = 'id_sesion,nombre,fecha,hora_inicio,duracion_min,volumen_total_kg,id_usuario,id_plantilla,id_objetivo';
+const SES_COLS = 'id_sesion,nombre,fecha,hora_inicio,duracion_min,id_usuario,id_plantilla,id_objetivo';
 async function cargarUsuario() {
   let me = (ok(await sb.rpc('mi_perfil')) || [])[0];
   if (!me) { // por si la cuenta se creó antes del disparador
@@ -166,7 +166,12 @@ function umbralesMios(ex) { // mínimos de cada rango ya ajustados a mi peso y e
   const f = factorHoy(), bw = +ME.peso_corporal_kg || pesoRef(ME.genero);
   return umbrales(ex, ME.genero).map((t, i) => i === 0 ? 0 : Math.max(0, corporal(ex) ? (pesoRef(ME.genero) + t) / f - bw : t / f));
 }
-const vol = s => s.series.filter(x => x.tipo === 'E').reduce((a, x) => a + x.w * x.r, 0);
+// Volumen de una serie: (peso añadido + fracción del peso corporal que se mueve) × repeticiones.
+// La fracción solo existe en los ejercicios con el propio cuerpo (flexiones 0,64; dominadas 0,95…).
+// El peso corporal es el de la sesión; si no se conoce (o es de otra persona), el de referencia: 80 kg hombre, 65 kg mujer.
+function pcSesion(s) { if (s.bw > 0) return s.bw; if (s.u === YO && +ME.peso_corporal_kg > 0) return +ME.peso_corporal_kg; return pesoRef((UID[s.u] || {}).g); }
+const cargaSerie = (x, pc) => ((+x.w || 0) + ((EX[x.ex] && EX[x.ex].fpc) || 0) * pc) * (+x.r || 0);
+const vol = s => { const pc = pcSesion(s); return s.series.filter(x => x.tipo === 'E').reduce((a, x) => a + cargaSerie(x, pc), 0); };
 function marks(uid, before) {
   if (uid !== YO) return LOGRA[uid] || {};
   const m = {};
@@ -199,7 +204,7 @@ function ranks(uid, before) {
 function weekVol(uid) {
   const v = {}; MUS.forEach(m => v[m] = 0);
   S.filter(s => s.u === uid && s.t > Date.now() - 7 * DAY).forEach(s => s.series.forEach(x => {
-    if (x.tipo !== 'E') return; const e = EX[x.ex]; v[e.p] += x.w * x.r; e.s.forEach(m => v[m] += x.w * x.r * .5);
+    if (x.tipo !== 'E' || !EX[x.ex]) return; const e = EX[x.ex], c = cargaSerie(x, pcSesion(s)); v[e.p] += c; e.s.forEach(m => v[m] += c * .5);
   }));
   return v;
 }
@@ -779,7 +784,7 @@ async function subirSesion(P) { // inserta plantilla (si es libre), sesión y se
     ok(await sb.from('incluye').insert(P.items.map((it, i) => ({ id_plantilla: pl, id_ejercicio: EX[it.n].id, orden: i + 1, series_objetivo: Math.min(10, it.sets.length), repeticiones_objetivo: Math.max(1, Math.min(50, it.sets[0].r | 0)), descanso_seg: it.d }))));
   }
   const ses = sesDePend(P);
-  const row = ok(await sb.from('sesion').insert({ nombre: P.n, fecha: ymd(t0), hora_inicio: hms(t0), duracion_min: P.dur, volumen_total_kg: Math.round(vol(ses) * 10) / 10, peso_corporal_kg: P.bw, id_objetivo: P.obj, id_usuario: YO, id_plantilla: pl }).select('id_sesion').single());
+  const row = ok(await sb.from('sesion').insert({ nombre: P.n, fecha: ymd(t0), hora_inicio: hms(t0), duracion_min: P.dur, peso_corporal_kg: P.bw, id_objetivo: P.obj, id_usuario: YO, id_plantilla: pl }).select('id_sesion').single());
   const num = {};
   const rows = ses.series.map(x => ({ id_sesion: row.id_sesion, id_ejercicio: EX[x.ex].id, numero_serie: (num[x.ex] = (num[x.ex] || 0) + 1), peso_kg: x.w, repeticiones: x.r, tipo: x.tipo === 'C' ? 'Calentamiento' : 'Efectiva', rpe: x.rpe }));
   const ins = await sb.from('serie').insert(rows);
@@ -1069,10 +1074,10 @@ async function exportarDatos(btn) {
     const perfil = (ok(await sb.rpc('mi_perfil')) || [])[0];
     const sesiones = await all(() => sb.from('sesion').select(SES_COLS).eq('id_usuario', YO).order('id_sesion'));
     const ejercicios_propios = await all(() => sb.from('ejercicio').select('*').eq('id_creador', YO));
-    const comentarios_recibidos = ok(await sb.rpc('mis_comentarios')) || [], comentarios_escritos = await all(() => sb.from('comenta').select('*').eq('id_usuario', YO));
+    const comentarios_recibidos = ok(await sb.rpc('mis_comentarios')) || [], comentarios_escritos = await all(() => sb.from('comentario').select('*').eq('id_usuario', YO));
     const vinculos_entrenador = VIN;
-    const pesos = {}; (ok(await sb.rpc('mis_pesos')) || []).forEach(p => pesos[p.id_sesion] = p.peso_corporal_kg);
-    sesiones.forEach(s => s.peso_corporal_kg = pesos[s.id_sesion] ?? null);
+    const pesos = {}; (ok(await sb.rpc('mis_pesos')) || []).forEach(p => pesos[p.id_sesion] = p);
+    sesiones.forEach(s => { s.peso_corporal_kg = pesos[s.id_sesion]?.peso_corporal_kg ?? null; s.volumen_total_kg = pesos[s.id_sesion]?.volumen_total_kg ?? null; });
     const ids = sesiones.map(s => s.id_sesion), series = [];
     for (const c of chunk(ids, 150)) series.push(...await all(() => sb.from('serie').select('*').in('id_sesion', c)));
     const plantillas = await all(() => sb.from('plantilla').select('*').eq('id_usuario', YO));
@@ -1221,7 +1226,7 @@ async function guardarTest(btn) {
     ok(await sb.from('incluye').insert(filas.map(([n, , x], i) => ({ id_plantilla: pl, id_ejercicio: EX[n].id, orden: i + 1, series_objetivo: 1, repeticiones_objetivo: +x.r, descanso_seg: 180 }))));
     const series = filas.map(([n, , x]) => ({ ex: n, w: +x.w || 0, r: +x.r, tipo: 'E', rpe: null }));
     const ses = { n: nombre, t: t0.getTime(), dur: 0, series, likes: new Set(), u: YO, bw: +ME.peso_corporal_kg || null, obj: oid };
-    const row = ok(await sb.from('sesion').insert({ nombre, fecha: ymd(t0), hora_inicio: hms(t0), duracion_min: 1, volumen_total_kg: Math.round(vol(ses) * 10) / 10, peso_corporal_kg: +ME.peso_corporal_kg || null, id_objetivo: oid, id_usuario: YO, id_plantilla: pl }).select('id_sesion').single());
+    const row = ok(await sb.from('sesion').insert({ nombre, fecha: ymd(t0), hora_inicio: hms(t0), duracion_min: 1, peso_corporal_kg: +ME.peso_corporal_kg || null, id_objetivo: oid, id_usuario: YO, id_plantilla: pl }).select('id_sesion').single());
     const ins = await sb.from('serie').insert(series.map(x => ({ id_sesion: row.id_sesion, id_ejercicio: EX[x.ex].id, numero_serie: 1, peso_kg: x.w, repeticiones: x.r, tipo: 'Efectiva', rpe: null })));
     if (ins.error) { await sb.from('sesion').delete().eq('id_sesion', row.id_sesion); throw ins.error; }
     ses.id = row.id_sesion; ses.pl = pl; S.push(ses);
@@ -1346,7 +1351,7 @@ function vInformeCard() {
 
 /* EJERCICIOS PROPIOS (CREA): cada usuario puede crear hasta 20 */
 const MAX_PROPIOS = 20;
-const PLANOS = ['Sagital', 'Frontal', 'Transversal', 'Sagital y frontal', 'Sagital y transversal', 'Transversal y frontal', 'Sagital, frontal y transversal', '— (isométrico)'];
+const PLANOS = ['Sagital', 'Frontal', 'Transversal', 'Sagital y frontal', 'Sagital y transversal', 'Frontal y transversal', 'Sagital, frontal y transversal', '— (isométrico)'];
 const EQUIPOS = ['Barra', 'Barra Z', 'Mancuernas', 'Kettlebell', 'Disco', 'Máquina', 'Multipower', 'Polea', 'Peso corporal', 'Accesorio'];
 const propios = () => Object.values(EX).filter(e => e.cr === YO);
 let ejd = null; // borrador del formulario
@@ -1482,7 +1487,7 @@ async function cargarAlumnoCompleto(id) { // historial completo y, si hay permis
       a.obtf = {}; obt.forEach(o => { const l = LOGROS.find(x => x.id === o.id_logro); if (l) a.obtf[l.n] = o.fecha; });
     }
     a.full = aSesiones(ses, ser);
-    a.coms = []; for (const c of chunk(ses.map(s => s.id_sesion), 150)) a.coms.push(...await all(() => sb.from('comenta').select('*').eq('id_usuario', YO).in('id_sesion', c)));
+    a.coms = []; for (const c of chunk(ses.map(s => s.id_sesion), 150)) a.coms.push(...await all(() => sb.from('comentario').select('*').eq('id_usuario', YO).in('id_sesion', c)));
   } catch (e) { console.error(e); toast('No se pudieron cargar los datos del alumno.'); }
   a.cargando = false; if (st.sheet === 'alumno') render();
 }
@@ -1560,7 +1565,7 @@ function vAlumno(id) {
      <div class="list">${Object.entries(vz).filter(([z, n]) => n > 0 || GRANDES_M.includes(z)).sort((x, y) => y[1] - x[1]).map(([z, n]) => { const e = estado(n, o); return `<div class="item" style="padding:6px 0"><span class="grow small">${esc(z)}</span><b class="small" style="color:${e === 'ok' ? 'var(--lima)' : e === 'bajo' ? '#D9AE2B' : e === 'alto' ? '#5AA9E6' : 'var(--mut)'}">${fmtS(n)}</b></div>`; }).join('')}</div></section>
     <section class="card"><h2>Equilibrio muscular</h2><div class="list">${eq.map(p => `<div class="item" style="padding:6px 0"><span class="grow small">${esc(p.n)}</span><span class="small" style="color:${p.estado === 'ok' ? 'var(--lima)' : p.estado === 'des' ? '#D9AE2B' : 'var(--mut)'}">${p.estado === 'ok' ? 'Equilibrado' : p.estado === 'des' ? 'Desequilibrio' : 'Sin datos'}</span></div>`).join('')}</div></section>
     <section class="card"><h2>Últimas sesiones</h2>${L.length ? `<div class="list">${L.slice(-8).reverse().map(s => { const top = s.series.filter(x => x.tipo === 'E').reduce((m, x) => !m || e1(x.w, x.r) > e1(m.w, m.r) ? x : m, null); const cs = (a.coms || []).filter(c => c.id_sesion === s.id).sort((x, y) => Date.parse(x.fecha) - Date.parse(y.fecha)); return `<div class="item" style="align-items:flex-start;flex-wrap:wrap"><span class="grow"><h3>${esc(s.n)}</h3><span class="small mut">${esc(fdate(s.t))} · ${s.dur} min · ${fmt(vol(s))} kg${top ? ` · mejor: ${esc(top.ex)} ${kg(top.w)} × ${top.r}` : ''}</span></span><button class="btn sm" type="button" data-comentar="${s.id}">Comentar</button>
-     ${cs.map(c => `<span class="small" style="flex-basis:100%;display:flex;gap:6px;align-items:flex-start;margin-top:6px;border-left:2px solid var(--lima);padding-left:8px"><span style="flex:1;white-space:pre-wrap">${esc(c.texto)}<span class="mut" style="display:block">${esc(fechaHora(c.fecha))}${c.leido ? ' · Leído' : ''}</span></span><button class="btn sm ghost" type="button" data-borrarcom="${s.id}|${esc(c.fecha)}" aria-label="Borrar comentario">✕</button></span>`).join('')}</div>`; }).join('')}</div>` : '<p class="small mut" style="margin:0">Aún no ha entrenado.</p>'}</section>`;
+     ${cs.map(c => `<span class="small" style="flex-basis:100%;display:flex;gap:6px;align-items:flex-start;margin-top:6px;border-left:2px solid var(--lima);padding-left:8px"><span style="flex:1;white-space:pre-wrap">${esc(c.texto)}<span class="mut" style="display:block">${esc(fechaHora(c.fecha))}${c.leido ? ' · Leído' : ''}</span></span><button class="btn sm ghost" type="button" data-borrarcom="${c.id_comentario}" aria-label="Borrar comentario">✕</button></span>`).join('')}</div>`; }).join('')}</div>` : '<p class="small mut" style="margin:0">Aún no ha entrenado.</p>'}</section>`;
   });
   const meses = a.full ? [...new Set(a.full.map(s => mesClave(s.t)))].sort((x, y) => y - x) : [];
   return `<button class="back" type="button" data-close>← Volver</button>
@@ -1633,7 +1638,7 @@ async function cargarComentarios() { try { COM = ok(await sb.rpc('mis_comentario
 let leyendo = false;
 async function marcarLeidos() {
   if (leyendo || !comNoLeidos().length || !navigator.onLine) return; leyendo = true;
-  st.comNuevos = new Set(comNoLeidos().map(c => c.id_sesion + '|' + c.fecha)); // se resaltan en esta visita
+  st.comNuevos = new Set(comNoLeidos().map(c => c.id_comentario)); // se resaltan en esta visita
   try { ok(await sb.rpc('leer_comentarios')); COM.forEach(c => c.leido = true); nav(); } catch (e) { console.warn(e); }
   leyendo = false;
 }
@@ -1641,7 +1646,7 @@ function vComentariosRecibidos() {
   if (!COM.length) return '';
   const ult = [...COM].sort((a, b) => Date.parse(b.fecha) - Date.parse(a.fecha)).slice(0, 5);
   return `<section class="card cut"><h2>Comentarios de tu entrenador</h2><div class="list">${ult.map(c => {
-    const s = S.find(x => x.id === c.id_sesion), nuevo = !c.leido || st.comNuevos?.has(c.id_sesion + '|' + c.fecha);
+    const s = S.find(x => x.id === c.id_sesion), nuevo = !c.leido || st.comNuevos?.has(c.id_comentario);
     return `<div class="item" style="align-items:flex-start;${nuevo ? 'border-left:3px solid var(--lima);padding-left:10px' : ''}"><span class="grow"><span class="small mut" style="display:block">${esc(c.autor)} · ${esc(fechaHora(c.fecha))}${s ? ` · ${esc(s.n)}, ${esc(fdate(s.t))}` : ''}${nuevo ? ' · <b style="color:var(--lima)">Nuevo</b>' : ''}</span><span style="display:block;margin-top:2px;white-space:pre-wrap">${esc(c.texto)}</span></span></div>`;
   }).join('')}</div></section>`;
 }
@@ -1663,16 +1668,16 @@ async function enviarComentario(btn) {
   if (sinRed()) return;
   btn.disabled = true;
   try {
-    const row = ok(await sb.from('comenta').insert({ id_usuario: YO, id_sesion: p.sid, texto: t }).select('*').single());
+    const row = ok(await sb.from('comentario').insert({ id_usuario: YO, id_sesion: p.sid, texto: t }).select('*').single());
     const a = ALUS[p.alu]; (a.coms ||= []).push(row);
     st.panel = null; render(); toast('Comentario enviado');
   } catch (e) { console.error(e); btn.disabled = false; toast('No se pudo enviar. ¿Sigue siendo tu alumno?'); }
 }
-async function borrarComentario(alu, sid, fecha) {
+async function borrarComentario(alu, id) {
   if (sinRed()) return;
   try {
-    ok(await sb.from('comenta').delete().eq('id_usuario', YO).eq('id_sesion', sid).eq('fecha', fecha));
-    const a = ALUS[alu]; a.coms = (a.coms || []).filter(c => !(c.id_sesion === sid && c.fecha === fecha)); render(); toast('Comentario borrado');
+    ok(await sb.from('comentario').delete().eq('id_comentario', id));
+    const a = ALUS[alu]; a.coms = (a.coms || []).filter(c => c.id_comentario !== id); render(); toast('Comentario borrado');
   } catch (e) { console.error(e); toast('No se pudo borrar.'); }
 }
 
@@ -1823,7 +1828,7 @@ function animaRuedas() {
     PREV_RUEDA[el.dataset.k] = el.dataset.v;
   })));
 }
-const volLive = L => L.items.reduce((a, it) => a + it.sets.filter(x => x.done && x.tipo === 'E').reduce((b, x) => b + (+x.w || 0) * (+x.r || 0), 0), 0);
+const volLive = L => { const pc = +ME.peso_corporal_kg > 0 ? +ME.peso_corporal_kg : pesoRef(ME.genero); return L.items.reduce((a, it) => a + it.sets.filter(x => x.done && x.tipo === 'E').reduce((b, x) => b + cargaSerie({ ...x, ex: it.n }, pc), 0), 0); };
 const seriesLive = L => L.items.reduce((a, it) => a + it.sets.filter(x => x.done && x.tipo === 'E').length, 0);
 const HEX = 'M120.3,37.5 L150.6,55 L150.6,125 L90,160 L29.4,125 L29.4,55 L90,20 Z'; // empieza a mitad de un lado para que el hexágono quede cerrado sin muesca
 function pintaDescanso() { // el hexágono se vacía lado a lado; en los últimos 10 s cambia de color y en los 3 últimos vibra
@@ -1874,7 +1879,7 @@ document.addEventListener('click', async ev => {
   if (d.comentar) { st.panel = { tipo: 'comentar', sid: +d.comentar, alu: st.alu }; render(); setTimeout(() => $('comtxt')?.focus(), 50); return; }
   if (d.sugcom) { const t = $('comtxt'); if (t) { t.value = (t.value.trim() ? t.value.trim() + ' ' : '') + d.sugcom; t.value = t.value.slice(0, 500); st.panel.txt = t.value; $('comcnt').textContent = t.value.length + '/500'; t.focus(); } return; }
   if (d.enviarcom !== undefined) { enviarComentario(b); return; }
-  if (d.borrarcom) { const i = d.borrarcom.indexOf('|'); borrarComentario(st.alu, +d.borrarcom.slice(0, i), d.borrarcom.slice(i + 1)); return; }
+  if (d.borrarcom) { borrarComentario(st.alu, +d.borrarcom); return; }
   if (d.irent !== undefined) { st.tab = 'entrenar'; st.seg = 'ent'; st.sheet = null; render(); $('scr').scrollTop = 0; return; }
   if (d.invitar) { accionEntrena('invitar_alumno', { p_alumno: d.invitar }, 'Invitación enviada'); return; }
   if (d.terminar) { st.panel = { tipo: 'terminar', id: d.terminar }; render(); return; }
