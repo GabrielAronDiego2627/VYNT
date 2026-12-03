@@ -192,6 +192,14 @@ textarea.txt{display:block;width:100%;box-sizing:border-box;font:inherit;font-si
 .rank .ico-rango{flex:none}
 .vitrina{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 4px;margin-top:10px}.vit{display:flex;flex-direction:column;align-items:center;gap:4px;font:600 11px/1.1 Barlow,sans-serif;letter-spacing:.04em;text-transform:uppercase;text-align:center}.vit.off .insignia{opacity:.45}
 .faceta{transform-box:fill-box;transform-origin:center;animation:faceta .7s cubic-bezier(.2,.9,.3,1.2) both}@keyframes faceta{from{transform:translate(var(--tx),var(--ty)) rotate(var(--r)) scale(.4);opacity:0}to{transform:none;opacity:1}}
+/* subida de rango: la insignia se monta faceta a faceta */
+.subida{position:relative;display:flex;justify-content:center;margin:8px 0 4px}
+.sflash{position:fixed;inset:0;background:var(--c);opacity:0;pointer-events:none;animation:sflash .5s ease-out 1.05s forwards}
+.saro{position:absolute;left:50%;top:50%;width:132px;height:132px;margin:-66px 0 0 -66px;background:var(--c);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%,0 25%,4% 27.3%,4% 72.7%,50% 95.4%,96% 72.7%,96% 27.3%,50% 4.6%,4% 27.3%,0 25%);opacity:0;pointer-events:none;animation:saro .8s ease-out 1.05s forwards}
+.stxt{animation:ssube .5s ease-out 1.2s both}
+.galon-in{animation:galon .35s ease-out both}
+@keyframes sflash{0%{opacity:.5}100%{opacity:0}}@keyframes saro{0%{transform:scale(.8);opacity:1}100%{transform:scale(2.2);opacity:0}}@keyframes ssube{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}@keyframes galon{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.faceta,.galon-in,.stxt{animation:none}.sflash,.saro{display:none}}
 </style></head>
 <body>
 <div class="phone" id="app">
@@ -199,5 +207,5 @@ textarea.txt{display:block;width:100%;box-sizing:border-box;font:inherit;font-si
   <div class="scr" id="scr" hidden></div>
   <nav class="tabs" id="tabs" aria-label="Secciones" hidden></nav>
 </div>
-<script type="module" src="app.js?v=23"></script>
+<script type="module" src="app.js?v=24"></script>
 </body></html>
