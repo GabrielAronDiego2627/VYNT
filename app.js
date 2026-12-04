@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=40';
+import { FORMAS } from './formas.js?v=41';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -618,7 +618,7 @@ function vEntrenar() {
 /* FICHA DE EJERCICIO */
 function vFicha(n) {
   const e = EX[n], r = ranks(YO).ex[n];
-  const hist = []; S.filter(s => s.u === YO).forEach(s => { let b = 0; s.series.forEach(x => { if (x.ex === n && x.tipo === 'E') b = Math.max(b, e1(x.w, x.r)); }); if (b) hist.push([s.t, b]); });
+  const hist = []; S.filter(s => s.u === YO).forEach(s => { let b = 0, bs = null; s.series.forEach(x => { if (x.ex === n && x.tipo === 'E' && e1(x.w, x.r) > b) { b = e1(x.w, x.r); bs = x; } }); if (b) hist.push([s.t, b, bs.w, bs.r]); });
   const txt = e.d, ix = txt.indexOf('Error típico:'); const pasos = (ix > 0 ? txt.slice(0, ix) : txt).split(/\s?\d\.\s/).filter(x => x.trim());
   const t = umbralesMios(e); const top = R.length - 1;
   return `<button class="back" type="button" data-close>← Volver</button>
@@ -639,17 +639,35 @@ function vFicha(n) {
   <div class="row" style="flex-wrap:wrap;gap:4px">${t.slice(1).map((v, i) => `<span class="tag" style="border-left:3px solid ${R[i + 1].c}">${esc(R[i + 1].n)} ${kg(v)}</span>`).join('')}</div></section>
   <section class="card"><h2>Cómo se hace</h2><ol class="pasos">${pasos.map(p => `<li>${esc(p.trim())}</li>`).join('')}</ol>${ix > 0 ? `<p class="err">${esc(txt.slice(ix))}</p>` : ''}</section>`;
 }
+/* gráfica de progreso: degradado, récords en hexágono y un toque para ver cada sesión */
+const hexPts = (x, y, r) => [0, 1, 2, 3, 4, 5].map(k => { const a = Math.PI / 180 * (-90 + 60 * k); return `${(x + r * Math.cos(a)).toFixed(1)},${(y + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
+const infoPunto = p => `${fdate(p[0])} · ${kg(p[2])} × ${p[3]}${p[4] ? ' · récord' : ''}`;
+let chartN = 0;
 function chart(h) {
   if (h.length < 2) return '<div class="empty small">Haz más sesiones para ver tu progreso.</div>';
-  const W = 340, H = 150, P = 28; const xs = h.map(p => p[0]), ys = h.map(p => p[1]); const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys) * .95, y1 = Math.max(...ys) * 1.03;
-  const X = v => P + (v - x0) / (x1 - x0 || 1) * (W - P - 8), Y = v => H - 20 - (v - y0) / (y1 - y0 || 1) * (H - 34);
-  const pts = h.map(p => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ');
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Progreso del 1RM estimado"><line x1="${P}" x2="${W - 8}" y1="${H - 20}" y2="${H - 20}" stroke="#25302A"/>
-  <text x="0" y="${Y(y1) + 10}" fill="#5E6B63" font-size="10">${Math.round(y1)}</text><text x="0" y="${H - 22}" fill="#5E6B63" font-size="10">${Math.round(y0)}</text>
-  <polyline points="${P},${H - 20} ${pts} ${X(x1)},${H - 20}" fill="rgba(61,187,46,.15)" stroke="none"/><polyline points="${pts}" fill="none" stroke="#3DBB2E" stroke-width="2.5" stroke-linejoin="miter"/>
-  ${h.map(p => `<rect x="${X(p[0]) - 3}" y="${Y(p[1]) - 3}" width="6" height="6" fill="#3DBB2E"/>`).join('')}
-  <text x="${P}" y="${H - 4}" fill="#5E6B63" font-size="10">${esc(fdate(x0))}</text><text x="${W - 8}" y="${H - 4}" fill="#5E6B63" font-size="10" text-anchor="end">${esc(fdate(x1))}</text></svg>`;
+  h = h.map((p, k) => [...p, k === 0 || p[1] > Math.max(...h.slice(0, k).map(q => q[1]))]);
+  const W = 340, H = 160, P = 28; const xs = h.map(p => p[0]), ys = h.map(p => p[1]); const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys) * .95, y1 = Math.max(...ys) * 1.03;
+  const X = v => P + (v - x0) / (x1 - x0 || 1) * (W - P - 10), Y = v => H - 20 - (v - y0) / (y1 - y0 || 1) * (H - 36);
+  const pts = h.map(p => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' '), id = 'ch' + (++chartN), u = h.length - 1, ancho = Math.max(14, (W - P) / h.length);
+  return `<div class="chartw" data-chartid="${id}" data-puntos="${esc(JSON.stringify(h.map(p => [p[0], Math.round(p[1] * 10) / 10, p[2], p[3], p[4]])))}">
+  <div class="chartinfo" aria-live="polite"><b>${kg(h[u][1])}</b><span>${esc(infoPunto(h[u]))}</span></div>
+  <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Progreso del 1RM estimado"><defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3DBB2E" stop-opacity=".45"/><stop offset="1" stop-color="#3DBB2E" stop-opacity="0"/></linearGradient></defs>
+  <line x1="${P}" x2="${W - 8}" y1="${H - 20}" y2="${H - 20}" stroke="#25302A"/><line x1="${P}" x2="${W - 8}" y1="${Y(y1).toFixed(1)}" y2="${Y(y1).toFixed(1)}" stroke="#1C2420" stroke-dasharray="3 4"/>
+  <text x="0" y="${Y(y1) + 4}" fill="#5E6B63" font-size="10">${Math.round(y1)}</text><text x="0" y="${H - 22}" fill="#5E6B63" font-size="10">${Math.round(y0)}</text>
+  <polygon points="${X(x0).toFixed(1)},${H - 20} ${pts} ${X(x1).toFixed(1)},${H - 20}" fill="url(#${id}g)"/><polyline points="${pts}" fill="none" stroke="#3DBB2E" stroke-width="2.5" stroke-linejoin="round"/>
+  <line class="chartsel" x1="${X(h[u][0]).toFixed(1)}" x2="${X(h[u][0]).toFixed(1)}" y1="10" y2="${H - 20}" stroke="#ECF3E8" stroke-opacity=".35" stroke-dasharray="3 3"/>
+  ${h.map((p, k) => `<g class="chartpt${k === u ? ' on' : ''}" data-pt="${k}" role="button" tabindex="0" aria-label="${esc(infoPunto(p))}"><rect x="${(X(p[0]) - ancho / 2).toFixed(1)}" y="0" width="${ancho.toFixed(1)}" height="${H}" fill="transparent"/><polygon points="${hexPts(X(p[0]), Y(p[1]), p[4] ? 6.5 : 3.6)}" class="${p[4] ? 'rec' : ''}" stroke="#070908" stroke-width="1"/></g>`).join('')}
+  <text x="${P}" y="${H - 4}" fill="#5E6B63" font-size="10">${esc(fdate(x0))}</text><text x="${W - 8}" y="${H - 4}" fill="#5E6B63" font-size="10" text-anchor="end">${esc(fdate(x1))}</text></svg>
+  <div class="chartley"><span><i class="hexley"></i>Récord</span><span>Toca un punto para ver la sesión</span></div></div>`;
 }
+function tocaPunto(g) {
+  const w = g.closest('[data-chartid]'); if (!w) return; const h = JSON.parse(w.dataset.puntos), p = h[+g.dataset.pt]; if (!p) return;
+  w.querySelectorAll('.chartpt').forEach(x => x.classList.toggle('on', x === g));
+  const r = g.querySelector('rect'), cx = (+r.getAttribute('x') + +r.getAttribute('width') / 2).toFixed(1), l = w.querySelector('.chartsel'); l.setAttribute('x1', cx); l.setAttribute('x2', cx);
+  w.querySelector('.chartinfo').innerHTML = `<b>${kg(p[1])}</b><span>${esc(infoPunto(p))}</span>`; vibrar('ajuste');
+}
+document.addEventListener('click', ev => { const g = ev.target.closest && ev.target.closest('.chartpt'); if (g) tocaPunto(g); });
+document.addEventListener('keydown', ev => { const g = ev.target.closest && ev.target.closest('.chartpt'); if (g && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); tocaPunto(g); } });
 
 /* BUSCADOR DE EJERCICIOS */
 const bq = { q: '', g: '', eq: '', t: '', pick: null };
@@ -999,7 +1017,7 @@ function vRegistro() {
   const mx = Math.max(...wk, 1);
   const done = [...new Set(mias.flatMap(s => s.series.map(x => x.ex)))].sort();
   if (!st.prog || !done.includes(st.prog)) st.prog = done.includes('Press banca') ? 'Press banca' : done[0];
-  const hist = []; [...mias].reverse().forEach(s => { let b = 0; s.series.forEach(x => { if (x.ex === st.prog && x.tipo === 'E') b = Math.max(b, e1(x.w, x.r)); }); if (b) hist.push([s.t, b]); });
+  const hist = []; [...mias].reverse().forEach(s => { let b = 0, bs = null; s.series.forEach(x => { if (x.ex === st.prog && x.tipo === 'E' && e1(x.w, x.r) > b) { b = e1(x.w, x.r); bs = x; } }); if (b) hist.push([s.t, b, bs.w, bs.r]); });
   if (comNoLeidos().length) setTimeout(marcarLeidos);
   return `<div class="top"><div><div class="eyebrow">Registro</div><h1>Tu progreso</h1></div><span class="eyebrow">${mias.length} sesiones</span></div>
   ${vComentariosRecibidos()}

@@ -268,6 +268,10 @@ textarea.txt{display:block;width:100%;box-sizing:border-box;font:inherit;font-si
 /* estados vacíos ilustrados */
 .vacio{display:flex;gap:14px;align-items:center;background:var(--s1);padding:12px 14px}.vacio img{flex:none;width:88px;height:88px;display:block}
 .vacio b{display:block;font-size:16px;line-height:1.2}.vacio p{margin:4px 0 8px;color:var(--mut);font-size:13px;line-height:1.4}.vacio p:last-child{margin-bottom:0}
+/* gráfica de progreso */
+.chartinfo{display:flex;align-items:baseline;gap:8px;min-height:24px;margin-bottom:2px}.chartinfo b{font:700 22px/1 "Barlow Condensed",sans-serif}.chartinfo span{font-size:12px;color:var(--mut)}
+.chartpt{cursor:pointer;outline:none}.chartpt polygon{fill:#1F7D1A;transition:fill .15s}.chartpt polygon.rec{fill:#62D650}.chartpt.on polygon{fill:#ECF3E8}.chartpt:focus-visible polygon{stroke:#ECF3E8;stroke-width:2}
+.chartley{display:flex;gap:14px;font-size:12px;color:var(--mut);margin-top:4px}.hexley{display:inline-block;width:10px;height:10px;margin-right:5px;background:#62D650;clip-path:polygon(50% 0,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%)}
 </style></head>
 <body>
 <div class="phone" id="app">
@@ -275,5 +279,5 @@ textarea.txt{display:block;width:100%;box-sizing:border-box;font:inherit;font-si
   <div class="scr" id="scr" hidden></div>
   <nav class="tabs" id="tabs" aria-label="Secciones" hidden></nav>
 </div>
-<script type="module" src="app.js?v=40"></script>
+<script type="module" src="app.js?v=41"></script>
 </body></html>
