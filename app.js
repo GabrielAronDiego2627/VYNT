@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
-import { FORMAS } from './formas.js?v=43';
+import { FORMAS } from './formas.js?v=44';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -1159,8 +1159,21 @@ function vPerfil() {
    <a class="btn full" href="privacidad" target="_blank" rel="noopener" style="margin-bottom:8px;text-align:center">Ver la política de privacidad</a>
    <button class="btn full" type="button" data-exportar style="margin-bottom:8px">Descargar mis datos</button>
    <button class="btn ghost full" type="button" data-borrarcuenta style="color:var(--rojo)">Borrar mi cuenta</button></section>
+  <section class="card cut"><h2>Comparte VYNT</h2>
+   <p class="small mut" style="margin:0 0 10px">Pásale la app a tus amigos para entrenar y competir juntos en el ranking.</p>
+   <button class="btn pri full" type="button" data-compartirvynt style="margin-bottom:8px">Compartir VYNT</button>
+   <a class="btn full" href="presentacion" target="_blank" rel="noopener" style="text-align:center">Ver la presentación</a></section>
   <button class="btn ghost full" type="button" data-onb style="margin-bottom:8px">Ver la guía de inicio</button>
   <button class="btn full" type="button" data-salir>Cerrar sesión</button>`;
+}
+
+// Comparte la página de presentación: menú del móvil (WhatsApp, Instagram…) o, si no lo hay, copia el enlace
+const URL_PRESENTACION = 'https://vynt-fit.vercel.app/presentacion';
+async function compartirVynt() {
+  const datos = { title: 'VYNT', text: 'Entrena, sube de rango y compite conmigo en VYNT 💪', url: URL_PRESENTACION };
+  if (navigator.share) { try { await navigator.share(datos); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(URL_PRESENTACION); toast('Enlace copiado: pégalo donde quieras'); }
+  catch { prompt('Copia este enlace:', URL_PRESENTACION); }
 }
 
 /* BIENVENIDA (onboarding): datos, objetivo, experiencia, test de fuerza opcional y rutina recomendada */
@@ -1956,6 +1969,7 @@ document.addEventListener('click', async ev => {
     lsSet(LIVE_KEY(), null); st.panel = null; await sb.auth.signOut(); toast('Tu cuenta se ha borrado'); return;
   }
   if (d.exportar !== undefined) { exportarDatos(b); return; }
+  if (d.compartirvynt !== undefined) { compartirVynt(); return; }
   if (d.salirtodo !== undefined) { await sb.auth.signOut({ scope: 'global' }); return; }
   if (d.aceptoconsent !== undefined) {
     if (sinRed()) return;
