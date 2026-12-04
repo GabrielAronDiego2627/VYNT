@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=36';
+import { FORMAS } from './formas.js?v=37';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -763,14 +763,14 @@ function vLive() {
    <p class="small mut" style="margin:0 0 8px">${it.sug && !it.prog ? `Sugerido: <b style="color:var(--lima)">${kg(it.sug.w)}</b> (${it.sug.pct} % de tu 1RM) · ` : ''}Anterior: ${esc(it.prev)}${it.best ? ` · Récord ${kg(it.best)}` : ''}</p>
    ${ver && it.prog ? `<div class="sugbox ${it.prog.tipo}"><p>${it.prog.tipo === 'sube' ? '📈' : it.prog.tipo === 'baja' ? '↘' : '➡'} ${esc(it.prog.txt)}</p><div class="row">${it.prog.w !== +(it.sets.find(x => x.tipo === 'E') || {}).w && !it.progAplicada ? `<button class="btn sm pri" type="button" data-aplicaprog="${i}">Aplicar ${kg(it.prog.w)}</button>` : it.progAplicada ? '<span class="small" style="color:var(--lima)">✓ Aplicada</span>' : ''}<button class="ayuda" type="button" data-porque="progresion">¿Por qué?</button></div></div>` : ''}
    ${ver && pg.has(i) && !it.cal && seriesCalentamiento(EX[it.n], +(it.sets.find(x => x.tipo === 'E') || {}).w) ? `<div class="sugbox"><p>🔥 Primer ejercicio de ${esc(M2G[EX[it.n].p].toLowerCase())}: añade series de aproximación antes de las efectivas.</p><div class="row"><button class="btn sm" type="button" data-calent="${i}">+ Calentamiento</button><button class="ayuda" type="button" data-porque="calentamiento">¿Por qué?</button></div></div>` : ''}
-   <div class="setrow sethead"><span>#</span><span>Tipo</span><span>Kg</span><span>Reps</span><span><button class="ayuda" type="button" data-ayuda="rpe" aria-label="Qué es el RPE">RPE ?</button></span><span></span><span></span></div>
+   <div class="setrow sethead"><span>#</span><span>Tipo</span><span style="text-align:center">Kg <span class="mut" style="letter-spacing:0">(±${String(pasoPeso(it.n)).replace('.', ',')})</span></span><span>Reps</span><span></span><span></span></div>
    ${it.sets.map((s, j) => `<div class="setrow${s.done ? ' done' : ''}${st.sello === i + ':' + j ? ' sellando' : ''}"><b>${j + 1}</b>
     <button class="tipo${s.tipo === 'C' ? ' c' : ''}" type="button" data-tipo="${i}:${j}" aria-label="Tipo de serie: ${s.tipo === 'C' ? 'calentamiento' : 'efectiva'}">${s.tipo === 'C' ? 'CAL' : 'EFE'}</button>
-    <input class="num" type="number" inputmode="decimal" step="2.5" min="0" data-w="${i}:${j}" value="${s.w}" aria-label="Kilos serie ${j + 1}">
+    <div class="ajuste"><button class="aj" type="button" data-aj="${i}:${j}:-1" aria-label="Bajar ${String(pasoPeso(it.n)).replace('.', ',')} kg">‹</button><input class="num" type="number" inputmode="decimal" step="${pasoPeso(it.n)}" min="0" data-w="${i}:${j}" value="${s.w}" aria-label="Kilos serie ${j + 1}"><button class="aj" type="button" data-aj="${i}:${j}:1" aria-label="Subir ${String(pasoPeso(it.n)).replace('.', ',')} kg">›</button></div>
     <input class="num" type="number" inputmode="numeric" min="1" data-r="${i}:${j}" value="${s.r}" aria-label="Repeticiones serie ${j + 1}">
-    <select class="sel" data-rpe="${i}:${j}" aria-label="RPE serie ${j + 1}"><option value="">–</option>${[6, 7, 8, 9, 10].map(v => `<option ${String(s.rpe) === String(v) ? 'selected' : ''}>${v}</option>`).join('')}</select>
     <button class="chk" type="button" data-done="${i}:${j}" aria-pressed="${s.done}" aria-label="Serie ${j + 1} hecha">${s.done ? '<svg class="sello" viewBox="0 0 40 34" aria-hidden="true"><polygon points="0,0 32,0 40,8 40,34 8,34 0,26"/><path d="M10,17 L17,24 L30,10"/></svg>' : '✓'}</button>
-    <button class="delset" type="button" data-delset="${i}:${j}" aria-label="Quitar serie ${j + 1}">✕</button></div>`).join('')}
+    <button class="delset" type="button" data-delset="${i}:${j}" aria-label="Quitar serie ${j + 1}">✕</button>
+    <div class="rpelin"><span>RPE</span><select class="sel" data-rpe="${i}:${j}" aria-label="RPE serie ${j + 1}"><option value="">–</option>${[6, 7, 8, 9, 10].map(v => `<option ${String(s.rpe) === String(v) ? 'selected' : ''}>${v}</option>`).join('')}</select>${j === 0 ? '<button class="ayuda" type="button" data-ayuda="rpe" aria-label="Qué es el RPE">?</button>' : ''}</div></div>`).join('')}
    <button class="btn sm ghost" type="button" data-addset="${i}">+ Serie</button></section>`).join('')}
   <button class="btn full" type="button" data-open="pickLive" style="margin-bottom:10px">+ Añadir ejercicio</button>
   <p class="small mut">CAL = calentamiento: no cuenta para récords ni rangos. Las series sin marcar con ✓ no se guardan.</p>
@@ -856,7 +856,7 @@ async function finishLive() {
   const recs = Object.entries(mkA).filter(([n, o]) => o.t === ses.t && (!mkB[n] || o.v > mkB[n].v));
   const ups = MUS.filter(m => after.mus[m] > before.mus[m]).map(m => [m, before.mus[m], after.mus[m]]);
   const nl = offline ? [] : await guardarLogros();
-  st.live = null; st.rest = null; guardarLive(); st.celeb = { s: ses, recs, ups, nl, offline };
+  st.live = null; st.rest = null; guardarLive(); st.celeb = { s: ses, recs, ups, nl, offline }; vibrar(ups.length ? 'rango' : recs.length ? 'record' : 'serie');
   st.busy = false; render(); estadoRed();
   if (offline) toast('Sin conexión: la sesión se ha guardado en el móvil y se subirá sola.');
 }
@@ -1124,6 +1124,7 @@ function vPerfil() {
     <label class="interr"><input type="checkbox" name="sug" ${ME.mostrar_sugerencias !== false ? 'checked' : ''}><span>Mostrar sugerencias de progresión y calentamiento</span></label>
     <label class="interr"><input type="checkbox" name="pauto" ${ME.progresion_automatica ? 'checked' : ''}><span>Aplicar la progresión automáticamente</span></label>
     <label class="interr"><input type="checkbox" name="cauto" ${ME.calentamiento_automatico ? 'checked' : ''}><span>Añadir el calentamiento automáticamente</span></label></div>
+   ${'vibrate' in navigator ? `<div class="fld"><span class="eyebrow">En este móvil</span><label class="interr"><input type="checkbox" data-vibra ${lsGet(VIB_KEY) !== false ? 'checked' : ''}><span>Vibrar al marcar series, récords y subidas de rango</span></label></div>` : ''}
    <div class="grid2"><label class="fld"><span class="eyebrow">Peso corporal (kg)</span><input class="txt" name="peso" type="number" min="20" max="300" step="0.1" inputmode="decimal" value="${ME.peso_corporal_kg ?? ''}"></label>
    <label class="fld"><span class="eyebrow">Nacimiento</span><input class="txt" name="nac" type="date" value="${ME.fecha_nacimiento ?? ''}"></label></div>
    <p class="small mut" style="margin:0 0 10px">Tus rangos se ajustan a tu sexo, tu peso corporal y tu edad. Cada sesión guarda el peso que tenías ese día, así que actualiza tu peso cuando cambie. "Otro" y "Sin indicar" usan la tabla de hombre.</p>
@@ -1850,6 +1851,30 @@ function animaRuedas() {
 }
 const volLive = L => { const pc = +ME.peso_corporal_kg > 0 ? +ME.peso_corporal_kg : pesoRef(ME.genero); return L.items.reduce((a, it) => a + it.sets.filter(x => x.done && x.tipo === 'E').reduce((b, x) => b + cargaSerie({ ...x, ex: it.n }, pc), 0), 0); };
 const seriesLive = L => L.items.reduce((a, it) => a + it.sets.filter(x => x.done && x.tipo === 'E').length, 0);
+/* vibración: Android la tiene; iPhone (Safari) no deja vibrar a las webs, así que allí no hace nada */
+const VIB_KEY = 'vynt_vibrar';
+const PATRONES = { serie: 18, record: [30, 60, 30], rango: [60, 40, 120], fin: [200, 100, 200], ajuste: 8 };
+const vibraOn = () => lsGet(VIB_KEY) !== false && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+function vibrar(tipo) { try { if (vibraOn() && navigator.vibrate) navigator.vibrate(PATRONES[tipo] || 15); } catch { } }
+/* ajuste rápido del peso con ‹ ›: el salto depende del material; mantener pulsado acelera */
+const pasoPeso = n => ({ 'Mancuernas': 2, 'Kettlebell': 2, 'Máquina': 5, 'Polea': 5 })[(EX[n] || {}).eq] ?? 2.5;
+function ajustaPeso(ij3) {
+  const [i, j, sg] = ij3.split(':').map(Number), it = st.live && st.live.items[i]; if (!it || !it.sets[j]) return;
+  const p = pasoPeso(it.n), w = Math.max(0, Math.round(((+it.sets[j].w || 0) + sg * p) * 100) / 100);
+  if (w === +it.sets[j].w) return;
+  it.sets[j].w = w; guardarLive(); vibrar('ajuste');
+  const inp = document.querySelector(`[data-w="${i}:${j}"]`); if (inp) inp.value = w;
+}
+let ajusteT = null;
+const paraAjuste = () => { clearTimeout(ajusteT); ajusteT = null; };
+document.addEventListener('pointerdown', ev => {
+  const b = ev.target.closest('[data-aj]'); if (!b) return;
+  ev.preventDefault(); ajustaPeso(b.dataset.aj); let n = 0;
+  const repite = () => { ajustaPeso(b.dataset.aj); n++; ajusteT = setTimeout(repite, n < 5 ? 160 : 70); };
+  paraAjuste(); ajusteT = setTimeout(repite, 450);
+});
+['pointerup', 'pointercancel', 'pointerleave', 'blur'].forEach(e => window.addEventListener(e, paraAjuste));
+document.addEventListener('pointerout', ev => { if (ev.target.closest && ev.target.closest('[data-aj]')) paraAjuste(); });
 const HEX = 'M120.3,37.5 L150.6,55 L150.6,125 L90,160 L29.4,125 L29.4,55 L90,20 Z'; // empieza a mitad de un lado para que el hexágono quede cerrado sin muesca
 function pintaDescanso() { // el hexágono se vacía lado a lado; en los últimos 10 s cambia de color y en los 3 últimos vibra
   const r = st.rest; if (!r) return; const aro = $('hexaro'), caja = $('hexd'), num = $('rt');
@@ -1863,7 +1888,7 @@ function startRest(n, sec) {
   restTimer = setInterval(() => {
     if (!st.rest) { clearInterval(restTimer); return; }
     st.rest.left = Math.max(0, Math.round((st.rest.fin - Date.now()) / 1000));
-    if (st.rest.left <= 0) { st.rest = null; clearInterval(restTimer); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch { } toast('¡A por la siguiente serie!'); render(); }
+    if (st.rest.left <= 0) { st.rest = null; clearInterval(restTimer); vibrar('fin'); toast('¡A por la siguiente serie!'); render(); }
     else pintaDescanso();
   }, 500);
   render();
@@ -1872,6 +1897,7 @@ function toast(t) { document.querySelectorAll('.toast').forEach(x => x.remove())
 
 /* eventos */
 document.addEventListener('click', async ev => {
+  { const b = ev.target.closest && ev.target.closest('[data-aj]'); if (b) { if (ev.detail === 0) ajustaPeso(b.dataset.aj); return; } }
   const b = ev.target.closest('button,[data-m],[data-cerrarlogro],[data-cerrarpanel]'); if (!b) return; const d = b.dataset;
   if (d.auth) { st.auth = d.auth; showAuth(); return; }
   if (d.verpass !== undefined) { const i = b.parentElement.querySelector('input'); const v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.textContent = v ? 'Ocultar' : 'Ver'; b.setAttribute('aria-label', v ? 'Ocultar contraseña' : 'Mostrar contraseña'); return; }
@@ -1999,7 +2025,7 @@ document.addEventListener('click', async ev => {
   if (d.rmit !== undefined) { st.live.items.splice(+d.rmit, 1); render(); return; }
   if (d.done) {
     const [i, j] = ij(d.done); const it = st.live.items[i], s = it.sets[j]; s.done = !s.done;
-    if (s.done) { st.sello = d.done; const v = e1(+s.w, +s.r); if (s.tipo === 'E' && s.w > 0 && v > it.best) { it.best = v; toast(`📈 Nuevo récord en ${it.n}: ${kg(v)}`); } startRest(it.n, it.d); return; }
+    if (s.done) { st.sello = d.done; const v = e1(+s.w, +s.r); if (s.tipo === 'E' && s.w > 0 && v > it.best) { it.best = v; vibrar('record'); toast(`📈 Nuevo récord en ${it.n}: ${kg(v)}`); } else vibrar('serie'); startRest(it.n, it.d); return; }
     render(); return;
   }
   if (d.story !== undefined) { compartirStory(); return; }
@@ -2047,6 +2073,7 @@ document.addEventListener('input', ev => {
 });
 document.addEventListener('change', ev => {
   const t = ev.target, d = t.dataset;
+  if (d.vibra !== undefined) { lsSet(VIB_KEY, t.checked); if (t.checked) vibrar('record'); return; }
   if (t.name === 'ejbase' && st.sheet === 'ejform' && ejd) { leerFormEj(); const y = $('scr').scrollTop; render(); $('scr').scrollTop = y; return; }
   if (t.id === 'esentrenador') {
     if (!t.checked && (misAlumnos().length || invitacionesEnviadas().length)) { t.checked = true; st.panel = { tipo: 'dejarentrenar' }; render(); return; }
