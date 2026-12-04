@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=35';
+import { FORMAS } from './formas.js?v=36';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -1785,6 +1785,15 @@ async function quitarSplash() {
 
 /* render */
 let fotoTimer = null, restTimer = null;
+/* pantalla siempre encendida mientras hay una sesión en curso (Wake Lock API; si el navegador no la tiene, no pasa nada) */
+let bloqueoPantalla = null;
+async function pantallaEncendida() {
+  const quiero = !!st.live && document.visibilityState === 'visible';
+  try {
+    if (quiero && !bloqueoPantalla && 'wakeLock' in navigator) { bloqueoPantalla = await navigator.wakeLock.request('screen'); bloqueoPantalla.addEventListener('release', () => { bloqueoPantalla = null; }); }
+    else if (!quiero && bloqueoPantalla) { const b = bloqueoPantalla; bloqueoPantalla = null; await b.release(); }
+  } catch { bloqueoPantalla = null; }
+}
 function render() {
   if (!YO || !ME) return;
   $('scr').hidden = false; $('tabs').hidden = false; $('scr').style.paddingBottom = '';
@@ -1809,7 +1818,7 @@ function render() {
   else if (st.logro) { $('app').insertAdjacentHTML('beforeend', vLogro(st.logro)); const h = $('hoja'); if (h) { h.querySelector('[data-cerrarlogro].btn').focus({ preventScroll: true }); swipeCerrar(h); } }
   clearInterval(fotoTimer); const f = document.querySelector('.foto');
   if (f) { let k = 0; fotoTimer = setInterval(() => { k = 1 - k; const im = f.querySelectorAll('img'); im[1].style.opacity = k; f.querySelector('.paso').textContent = k ? 'Final' : 'Inicio'; }, 1200); }
-  animaRuedas(); st.sello = null;
+  animaRuedas(); st.sello = null; pantallaEncendida();
   if (st.live) guardarLive();
 }
 function swipeCerrar(h) {
@@ -2098,6 +2107,7 @@ async function boot(user) {
 // al volver a la app, recarga los datos de usuario y amigos (por si alguien ha cambiado algo)
 let ultimaCarga = Date.now();
 document.addEventListener('visibilitychange', async () => {
+  pantallaEncendida();
   if (document.visibilityState !== 'visible' || !YO || !ME || st.busy || Date.now() - ultimaCarga < 30000) return;
   ultimaCarga = Date.now();
   sincronizar();
