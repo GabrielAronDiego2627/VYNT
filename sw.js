@@ -6,8 +6,14 @@
 const APP = 'vynt-app-v1', FOTOS = 'vynt-fotos-v1', LIBS = 'vynt-libs-v1', DATOS = 'vynt-datos-v1';
 const BASE = ['/', '/app.js', '/formas.js', '/manifest.json', '/icono.svg', '/icono-192.png', '/icono-512.png', '/icono-180.png', '/icono-maskable-512.png', '/privacidad', '/informe.js', ...['sesiones', 'amigos', 'comentarios', 'alumnos', 'marcas', 'rutinas'].map(n => `/img/vacio-${n}.jpg`)]; // sin .html: Vercel redirige a la URL limpia
 
+// La librería de Supabase (versión fija) y sus dependencias: se guardan al instalar para que la app abra sin conexión
+const LIB = ['@supabase/supabase-js@2.120.0', '@supabase/auth-js@2.120.0', '@supabase/postgrest-js@2.120.0', '@supabase/realtime-js@2.120.0', '@supabase/storage-js@2.120.0', '@supabase/functions-js@2.120.0', '@supabase/phoenix@0.4.5', 'iceberg-js@0.8.1', 'tslib@2.8.1'].map(m => `https://cdn.jsdelivr.net/npm/${m}/+esm`);
+
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(APP).then(c => Promise.all(BASE.map(u => c.add(u).catch(() => { })))).then(() => self.skipWaiting()));
+  e.waitUntil(Promise.all([
+    caches.open(APP).then(c => Promise.all(BASE.map(u => c.add(u).catch(() => { })))),
+    caches.open(LIBS).then(c => Promise.all(LIB.map(u => c.match(u).then(h => h || c.add(u)).catch(() => { }))))
+  ]).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   const vivas = [APP, FOTOS, LIBS, DATOS];

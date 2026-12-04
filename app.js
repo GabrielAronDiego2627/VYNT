@@ -1,5 +1,5 @@
 // VYNT · app conectada a Supabase
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
 import { FORMAS } from './formas.js?v=43';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
