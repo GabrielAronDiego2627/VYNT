@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=42';
+import { FORMAS } from './formas.js?v=43';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -653,11 +653,11 @@ function chart(h) {
   <div class="chartinfo" aria-live="polite"><b>${kg(h[u][1])}</b><span>${esc(infoPunto(h[u]))}</span></div>
   <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Progreso del 1RM estimado"><defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3DBB2E" stop-opacity=".45"/><stop offset="1" stop-color="#3DBB2E" stop-opacity="0"/></linearGradient></defs>
   <line x1="${P}" x2="${W - 8}" y1="${H - 20}" y2="${H - 20}" stroke="#25302A"/><line x1="${P}" x2="${W - 8}" y1="${Y(y1).toFixed(1)}" y2="${Y(y1).toFixed(1)}" stroke="#1C2420" stroke-dasharray="3 4"/>
-  <text x="0" y="${Y(y1) + 4}" fill="#5E6B63" font-size="10">${Math.round(y1)}</text><text x="0" y="${H - 22}" fill="#5E6B63" font-size="10">${Math.round(y0)}</text>
+  <text x="0" y="${Y(y1) + 4}" fill="#7E8C83" font-size="10">${Math.round(y1)}</text><text x="0" y="${H - 22}" fill="#7E8C83" font-size="10">${Math.round(y0)}</text>
   <polygon points="${X(x0).toFixed(1)},${H - 20} ${pts} ${X(x1).toFixed(1)},${H - 20}" fill="url(#${id}g)"/><polyline points="${pts}" fill="none" stroke="#3DBB2E" stroke-width="2.5" stroke-linejoin="round"/>
   <line class="chartsel" x1="${X(h[u][0]).toFixed(1)}" x2="${X(h[u][0]).toFixed(1)}" y1="10" y2="${H - 20}" stroke="#ECF3E8" stroke-opacity=".35" stroke-dasharray="3 3"/>
   ${h.map((p, k) => `<g class="chartpt${k === u ? ' on' : ''}" data-pt="${k}" role="button" tabindex="0" aria-label="${esc(infoPunto(p))}"><rect x="${(X(p[0]) - ancho / 2).toFixed(1)}" y="0" width="${ancho.toFixed(1)}" height="${H}" fill="transparent"/><polygon points="${hexPts(X(p[0]), Y(p[1]), p[4] ? 6.5 : 3.6)}" class="${p[4] ? 'rec' : ''}" stroke="#070908" stroke-width="1"/></g>`).join('')}
-  <text x="${P}" y="${H - 4}" fill="#5E6B63" font-size="10">${esc(fdate(x0))}</text><text x="${W - 8}" y="${H - 4}" fill="#5E6B63" font-size="10" text-anchor="end">${esc(fdate(x1))}</text></svg>
+  <text x="${P}" y="${H - 4}" fill="#7E8C83" font-size="10">${esc(fdate(x0))}</text><text x="${W - 8}" y="${H - 4}" fill="#7E8C83" font-size="10" text-anchor="end">${esc(fdate(x1))}</text></svg>
   <div class="chartley"><span><i class="hexley"></i>Récord</span><span>Toca un punto para ver la sesión</span></div></div>`;
 }
 function tocaPunto(g) {
@@ -1733,7 +1733,7 @@ function vAuth() {
   return `<div style="min-height:100%;display:flex;flex-direction:column;justify-content:center;padding:24px 6px">
    <h1 class="logo">VYNT</h1><p>Entrena, sube de rango y compite con tus amigos.</p>
    <section class="card cut" style="padding:18px"><h2>${title}</h2>${f}</section>
-   <a class="small mut" href="privacidad" target="_blank" rel="noopener" style="text-align:center;margin-top:10px">Política de privacidad</a></div>`;
+   <a class="small mut" href="privacidad" target="_blank" rel="noopener" style="text-align:center;margin-top:2px;padding:12px 0">Política de privacidad</a></div>`;
 }
 function fuerza(p) { // 0-4: longitud, letras, números, mayúsculas/símbolos
   let n = 0; if (p.length >= 8) n++; if (p.length >= 12) n++; if (/[a-zñ]/i.test(p) && /\d/.test(p)) n++; if (/[A-ZÑ]/.test(p) && /[a-zñ]/.test(p) || /[^\w\s]/.test(p)) n++;
