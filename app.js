@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
-import { FORMAS } from './formas.js?v=44';
+import { FORMAS } from './formas.js?v=45';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -1810,9 +1810,10 @@ async function quitarSplash() {
   const b = $('boot'); if (splashFuera || b.hidden) return; splashFuera = true;
   const espera = 1650 - (Date.now() - T_INICIO); if (espera > 0) await new Promise(r => setTimeout(r, espera));
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { b.classList.add('abre'); await new Promise(r => setTimeout(r, 320)); b.hidden = true; return; }
-  b.classList.add('recoge'); await new Promise(r => setTimeout(r, 560));
-  b.classList.add('abre'); await new Promise(r => setTimeout(r, 760));
-  b.hidden = true; b.className = 'load';
+  b.classList.add('recoge'); await new Promise(r => setTimeout(r, 340));
+  const app = $('app'); app.classList.add('llega'); b.classList.add('abre');
+  await new Promise(r => setTimeout(r, 720));
+  b.hidden = true; b.className = 'load'; app.classList.remove('llega');
 }
 
 /* render */

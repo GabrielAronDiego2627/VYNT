@@ -7,7 +7,7 @@
 <link rel="icon" href="icono.svg?v=3" type="image/svg+xml">
 <link rel="manifest" href="manifest.json?v=3">
 <link rel="apple-touch-icon" href="icono-180.png?v=3">
-<link rel="modulepreload" href="app.js?v=44"><link rel="modulepreload" href="formas.js?v=44">
+<link rel="modulepreload" href="app.js?v=45"><link rel="modulepreload" href="formas.js?v=45">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/auth-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/postgrest-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/realtime-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/storage-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/functions-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/phoenix@0.4.5/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/iceberg-js@0.8.1/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/tslib@2.8.1/+esm" crossorigin>
 <link rel="preconnect" href="https://hwcttyychoedsvvuktqb.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -185,11 +185,16 @@ select.sel{min-height:44px;background:var(--s2);border:1px solid var(--ln2);padd
 .load .txt{font-size:14px}
 .load.recoge .sl{max-width:0;opacity:0;transform:translateX(-.35em)}
 .load.recoge .linea{opacity:0}
-.load.abre{background-color:rgba(7,9,8,0);transition:background-color .38s ease-in .3s}
-.load.abre .sv{transform:scale(46);transition:transform .7s cubic-bezier(.72,0,.86,.24)}
+.load.recoge .sv{transform:scale(.94);transition:transform .3s cubic-bezier(.4,0,.2,1)}
+/* salida: solo transform y opacity (las mueve la tarjeta gráfica, sin tirones) */
+.load{will-change:opacity}
+.load.abre{opacity:0;transition:opacity .48s cubic-bezier(.4,0,.2,1) .24s}
+.load.abre .sv{transform:scale(4.5);opacity:0;transition:transform .72s cubic-bezier(.45,0,.2,1),opacity .4s ease-in .28s}
+.phone.llega>:not(.load){animation:llega .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes llega{from{transform:scale(1.045);opacity:.35}}
 @keyframes entra{from{opacity:0;transform:translateY(8px);letter-spacing:.12em}}
 @keyframes pulse{from{opacity:.25;transform:scaleX(.4)}}
-@media (prefers-reduced-motion:reduce){.load .marca{animation:none}.load .sl,.load .sv{transition:none}.load.abre{transition:background-color .3s}}
+@media (prefers-reduced-motion:reduce){.load .marca{animation:none}.load .sl,.load .sv{transition:none}.load.abre{transition:opacity .3s}.phone.llega>:not(.load){animation:none}}
 .badge{display:inline-block;min-width:20px;padding:0 6px;background:var(--lima);color:var(--onl);font:700 12px/18px "Barlow Condensed",sans-serif;text-align:center;margin-left:4px}
 .onb{padding-bottom:96px}.onbbar{display:flex;gap:4px;margin:0 0 14px}.onbbar i{flex:1;height:4px;background:var(--s3)}.onbbar i.on{background:var(--lima)}
 .onbmarca{width:64px;height:64px;margin:18px 0 18px;background:var(--lima);color:var(--onl);display:flex;align-items:center;justify-content:center;font:800 40px/1 "Barlow Condensed",sans-serif;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
@@ -301,5 +306,5 @@ button.av{width:44px;height:44px}
   <div class="scr" id="scr" hidden></div>
   <nav class="tabs" id="tabs" aria-label="Secciones" hidden></nav>
 </div>
-<script type="module" src="app.js?v=44"></script>
+<script type="module" src="app.js?v=45"></script>
 </body></html>
