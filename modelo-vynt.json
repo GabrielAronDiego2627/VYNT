@@ -759,7 +759,7 @@
       "conexiones": [
         {
           "entidad": "usuario",
-          "cardinalidad": "1",
+          "cardinalidad": "M",
           "obligatoria": false
         },
         {
