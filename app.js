@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
-import { FORMAS } from './formas.js?v=46';
+import { FORMAS } from './formas.js?v=47';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -48,7 +48,7 @@ async function cargarCatalogo() {
     all(() => sb.from('trabaja').select('*')),
     all(() => sb.from('exige').select('*').order('id_ejercicio').order('id_rango')),
     all(() => sb.from('logro').select('*').order('id_logro')),
-    all(() => sb.from('plantilla').select('id_plantilla,nombre,id_usuario,fecha_creacion,id_objetivo,id_alumno').order('id_plantilla')),
+    all(() => sb.from('plantilla').select('id_plantilla,nombre,id_usuario,fecha_creacion,id_objetivo,id_alumno,archivada').order('id_plantilla')),
     all(() => sb.from('incluye').select('*').order('id_plantilla').order('orden')),
     all(() => sb.from('objetivo').select('*').order('id_objetivo')),
     all(() => sb.from('progresa_a').select('*')),
@@ -75,7 +75,7 @@ async function cargarCatalogo() {
 function plantillas(plants, incl) {
   const by = {}; incl.forEach(i => (by[i.id_plantilla] ||= []).push(i));
   const mk = p => ({ id: p.id_plantilla, n: p.nombre, u: p.id_usuario, al: p.id_alumno || null, o: p.id_objetivo, t: Date.parse(p.fecha_creacion), e: (by[p.id_plantilla] || []).filter(i => EXID[i.id_ejercicio]).map(i => ({ n: EXID[i.id_ejercicio].n, s: i.series_objetivo || 3, r: i.repeticiones_objetivo || 10, d: i.descanso_seg ?? 90 })) });
-  const ps = plants.map(mk);
+  const ps = plants.filter(p => !p.archivada).map(mk); // las archivadas no salen en ninguna lista (sus sesiones siguen en el historial)
   VYNT_PL = ps.filter(p => p.u !== YO && !p.al && p.e.length);
   MINE = ps.filter(p => p.u === YO && !p.al).sort((a, b) => b.t - a.t);
   ASIG = ps.filter(p => p.u === YO && p.al).sort((a, b) => b.t - a.t); // rutinas que asigno a mis alumnos
@@ -83,7 +83,7 @@ function plantillas(plants, incl) {
 }
 async function recargarPlantillas() {
   const [plants, incl] = await Promise.all([
-    all(() => sb.from('plantilla').select('id_plantilla,nombre,id_usuario,fecha_creacion,id_objetivo,id_alumno').order('id_plantilla')),
+    all(() => sb.from('plantilla').select('id_plantilla,nombre,id_usuario,fecha_creacion,id_objetivo,id_alumno,archivada').order('id_plantilla')),
     all(() => sb.from('incluye').select('*').order('id_plantilla').order('orden'))]);
   plantillas(plants, incl);
 }
@@ -128,7 +128,7 @@ async function cargarUsuario() {
   S = ses.map(s => ({
     id: s.id_sesion, u: s.id_usuario, n: s.nombre, pl: s.id_plantilla, obj: s.id_objetivo,
     t: new Date(`${s.fecha}T${s.hora_inicio || '12:00:00'}`).getTime(), dur: s.duracion_min || 0, bw: s.peso_corporal_kg != null ? +s.peso_corporal_kg : null,
-    series: (bySes[s.id_sesion] || []).filter(x => EXID[x.id_ejercicio]).map(x => ({ ex: EXID[x.id_ejercicio].n, w: +x.peso_kg, r: x.repeticiones, tipo: x.tipo === 'Calentamiento' ? 'C' : 'E', rpe: x.rpe })),
+    series: (bySes[s.id_sesion] || []).filter(x => EXID[x.id_ejercicio]).map(x => ({ id: x.id_serie, ex: EXID[x.id_ejercicio].n, w: +x.peso_kg, r: x.repeticiones, tipo: x.tipo === 'Calentamiento' ? 'C' : 'E', rpe: x.rpe })),
     likes: lk[s.id_sesion] || new Set()
   })).concat(pendientes().map(sesDePend)).sort((a, b) => a.t - b.t);
   // rangos de los amigos (los calcula Supabase con su peso y edad de cada sesión) y mis logros (OBTIENE)
@@ -611,7 +611,7 @@ function vEntrenar() {
     const ms = [...new Set(p.e.map(x => EX[x.n].p))].slice(0, 4); return `<section class="card cut"><div class="row between"><h2 style="margin:0">${esc(p.n)}</h2><span class="eyebrow">${p.e.length} ejercicios</span></div>
    <div style="margin:8px 0 10px">${st.seg === 'ent' ? `<span class="tag objtag">De ${esc(miEntrenador()?.nombre || 'tu entrenador')}</span>` : ''}<span class="tag objtag">${esc(objDe(p.o).n)}</span>${ms.map(m => `<span class="tag">${esc(m)}</span>`).join('')}</div>
    <p class="small mut" style="margin:0 0 10px">${p.e.map(x => esc(x.n)).join(' · ')}</p>
-   <div class="row"><button class="btn pri sm" type="button" data-start="${st.seg}:${i}">Empezar</button>${st.seg === 'mias' ? `<button class="btn sm" type="button" data-edit="${i}">Editar</button>` : ''}</div></section>`;
+   <div class="row"><button class="btn pri sm" type="button" data-start="${st.seg}:${i}">Empezar</button>${st.seg === 'mias' ? `<button class="btn sm" type="button" data-edit="${i}">Editar</button><button class="btn sm ghost papelera" type="button" data-borrapl="${p.id}" aria-label="Borrar la plantilla ${esc(p.n)}">${ICO_PAPELERA}</button>` : ''}</div></section>`;
   }).join('')}`;
 }
 
@@ -667,6 +667,7 @@ function tocaPunto(g) {
   w.querySelector('.chartinfo').innerHTML = `<b>${kg(p[1])}</b><span>${esc(infoPunto(p))}</span>`; vibrar('ajuste');
 }
 document.addEventListener('click', ev => { const g = ev.target.closest && ev.target.closest('.chartpt'); if (g) tocaPunto(g); });
+document.addEventListener('keydown', ev => { const v = ev.target.matches && ev.target.matches('[data-verses]:not(button)'); if (v && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); ev.target.click(); return; } });
 document.addEventListener('keydown', ev => { const g = ev.target.closest && ev.target.closest('.chartpt'); if (g && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); tocaPunto(g); } });
 
 /* BUSCADOR DE EJERCICIOS */
@@ -974,6 +975,90 @@ function vConfirm() {
   <button class="btn full" type="button" data-confirm="no">Seguir entrenando</button><button class="btn pri full" type="button" data-confirm="si" style="background:var(--rojo);border-color:var(--rojo)">Descartar</button></div>`;
 }
 
+/* CORREGIR UNA SESIÓN YA GUARDADA */
+// Solo las mías y ya subidas. Al guardar se borran o actualizan las series; Supabase recalcula
+// el volumen (serie_recalcula_volumen) y los récords y rangos (serie_recalcula_marcas).
+let ed = null;
+const ICO_PAPELERA = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 5h14M8 5V3h4v2M5 5l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="miter"/></svg>';
+function abrirSesion(id) {
+  const s = S.find(x => x.id === id && x.u === YO && !x.pend); if (!s) return;
+  const items = [];
+  s.series.forEach(x => { let it = items[items.length - 1]; if (!it || it.ex !== x.ex) items.push(it = { ex: x.ex, sets: [] }); it.sets.push({ id: x.id, w: x.w, r: x.r, tipo: x.tipo, rpe: x.rpe, w0: x.w, r0: x.r, del: false }); });
+  ed = { id, items, abierta: null }; st.sheet = 'sesion'; render();
+}
+const edCambios = () => !!ed && ed.items.some(it => it.sets.some(x => x.del || x.w !== x.w0 || x.r !== x.r0));
+function marcaCambio() { const b = document.querySelector('[data-edguardar]'); if (b) b.disabled = !edCambios(); }
+// mejor 1RM estimado del ejercicio en mis OTRAS sesiones: para marcar en rojo un peso que no cuadra
+function mejorFuera(ex, id) { let b = 0; S.forEach(s => { if (s.u !== YO || s.id === id) return; s.series.forEach(x => { if (x.ex === ex && x.tipo === 'E') b = Math.max(b, e1(x.w, x.r)); }); }); return b; }
+function vSesion() {
+  const s = S.find(x => x.id === (ed && ed.id));
+  if (!s || !ed) return `<button class="back" type="button" data-close>← Volver</button><div class="empty">Esta sesión ya no existe.</div>`;
+  const vivas = ed.items.reduce((n, it) => n + it.sets.filter(x => !x.del).length, 0);
+  return `<button class="back" type="button" data-close>← Volver</button><h1 style="margin:6px 0 4px">${esc(s.n)}</h1>
+  <p class="small mut" style="margin:0 0 12px">${esc(fdate(s.t))} · ${esc(objDe(s.obj).n)} · ${s.dur} min · ${fmt(vol(s))} kg</p>
+  ${ed.items.map((it, i) => { const mejor = mejorFuera(it.ex, s.id), paso = String(pasoPeso(it.ex)).replace('.', ','); return `<section class="card cut edses"><h2 style="margin:0 0 6px">${esc(it.ex)}</h2>
+   ${it.sets.map((x, j) => { const k = i + ':' + j, raro = x.tipo === 'E' && mejor > 0 && e1(x.w, x.r) > mejor * 1.5;
+     if (ed.abierta === k && !x.del) return `<div class="edrow abierta"><b>${j + 1}</b>
+      <div class="ajuste"><button class="aj" type="button" data-edaj="${i}:${j}:-1" aria-label="Bajar ${paso} kg">‹</button><input class="num" type="number" inputmode="decimal" step="${pasoPeso(it.ex)}" min="0" data-ew="${k}" value="${x.w}" aria-label="Kilos serie ${j + 1}"><button class="aj" type="button" data-edaj="${i}:${j}:1" aria-label="Subir ${paso} kg">›</button></div>
+      <input class="num" type="number" inputmode="numeric" min="1" data-er="${k}" value="${x.r}" aria-label="Repeticiones serie ${j + 1}">
+      <button class="chk" type="button" data-edser="${k}" aria-label="Listo">✓</button></div>`;
+     return `<div class="edrow${x.del ? ' quitada' : ''}${raro && !x.del ? ' raro' : ''}"><b>${j + 1}</b>
+      <span class="edval">${x.del ? '<s>' : ''}${kg(x.w)} × ${x.r}${x.del ? '</s>' : ''}${x.tipo === 'C' ? ' <span class="tag">CAL</span>' : ''}${x.w !== x.w0 || x.r !== x.r0 ? ' <span class="tag" style="color:var(--oro)">corregida</span>' : ''}${raro && !x.del ? `<span class="small" style="display:block;color:#FF9E9E">Muy por encima de tu mejor marca (${kg(Math.round(mejor))} de 1RM)</span>` : ''}</span>
+      <span class="small mut">${x.rpe ? 'RPE ' + x.rpe : ''}</span>
+      ${x.del ? `<button class="btn sm ghost" type="button" data-borser="${k}">Recuperar</button>` : `<button class="ic" type="button" data-edser="${k}" aria-label="Corregir serie ${j + 1}">✎</button><button class="ic rojo" type="button" data-borser="${k}" aria-label="Quitar serie ${j + 1}">✕</button>`}</div>`; }).join('')}</section>`; }).join('')}
+  <button class="btn pri full" type="button" data-edguardar ${edCambios() ? '' : 'disabled'} style="margin-top:4px">${st.busy ? 'Guardando…' : 'Guardar cambios'}</button>
+  <p class="small mut" style="margin:8px 0 12px;text-align:center">${vivas ? 'Al guardar se recalculan tus récords, rangos y volumen.' : 'Has quitado todas las series: al guardar se borra la sesión.'}</p>
+  <button class="btn ghost full" type="button" data-edborrar style="color:var(--rojo);border-color:#5A2A2A">Borrar sesión</button>`;
+}
+function vPregunta() {
+  const p = st.pregunta;
+  return `<div class="celeb" role="alertdialog" aria-modal="true" aria-label="${esc(p.t)}"><div class="eyebrow" style="color:var(--rojo)">Atención</div><div class="bigrank" style="font-size:34px">${esc(p.t)}</div>
+  <p class="mut" style="margin:0">${p.d}</p>
+  <button class="btn full" type="button" data-preg="no">${esc(p.no || 'Cancelar')}</button><button class="btn pri full" type="button" data-preg="si" style="background:var(--rojo);border-color:var(--rojo)">${esc(p.si)}</button></div>`;
+}
+async function guardarSesionEditada() {
+  if (!edCambios() || st.busy || sinRed()) return;
+  const todas = ed.items.flatMap(it => it.sets);
+  if (todas.every(x => x.del)) { preguntaBorrarSesion(); return; }
+  st.busy = true; render();
+  try {
+    const borrar = todas.filter(x => x.del).map(x => x.id);
+    if (borrar.length) ok(await sb.from('serie').delete().in('id_serie', borrar));
+    for (const x of todas.filter(x => !x.del && (x.w !== x.w0 || x.r !== x.r0)))
+      ok(await sb.from('serie').update({ peso_kg: x.w, repeticiones: x.r }).eq('id_serie', x.id));
+    await cargarUsuario();
+    const id = ed.id; ed = null; st.busy = false; abrirSesion(id);
+    toast('Sesión corregida · récords y rangos recalculados');
+  } catch (e) { console.error(e); st.busy = false; render(); toast('No se pudo guardar. Revisa la conexión.'); }
+}
+function preguntaBorrarSesion() {
+  const s = S.find(x => x.id === (ed && ed.id)); if (!s) return;
+  const n = s.series.length, c = COM.filter(x => x.id_sesion === s.id).length;
+  st.pregunta = { t: '¿Borrar esta sesión?', d: `Se ${n === 1 ? 'borra su serie' : `borran sus ${n} series`}${s.likes.size ? (s.likes.size === 1 ? ', su «me gusta»' : `, sus ${s.likes.size} «me gusta»`) : ''}${c ? ` y ${c} ${c === 1 ? 'comentario' : 'comentarios'}` : ''}. Tus récords, rangos y volumen se recalculan sin ella. No se puede deshacer.`, si: 'Borrar sesión', fn: async () => {
+    if (sinRed()) { render(); return; }
+    st.busy = true; render();
+    const { error } = await sb.from('sesion').delete().eq('id_sesion', s.id);
+    st.busy = false;
+    if (error) { render(); toast('No se pudo borrar. Revisa la conexión.'); return; }
+    ed = null; st.sheet = null; await cargarUsuario(); render(); toast('Sesión borrada');
+  } };
+  render();
+}
+function preguntaBorrarPlantilla(id) {
+  const p = [...MINE, ...ASIG].find(x => x.id === id); if (!p) return;
+  const veces = S.filter(s => s.u === YO && s.pl === id).length;
+  st.pregunta = { t: `¿Borrar «${p.n}»?`, d: p.al ? `Tu alumno dejará de verla. Las sesiones que ya hizo con ella se quedan en su historial.` : veces ? `Ya no aparecerá en tus plantillas. ${veces === 1 ? 'La <b>sesión</b> que hiciste con ella se queda' : `Las <b>${veces} sesiones</b> que hiciste con ella se quedan`} en tu historial, con tus récords y rangos.` : 'Ya no aparecerá en tus plantillas.', si: 'Borrar', fn: async () => {
+    if (sinRed()) { render(); return; }
+    let { error } = await sb.from('plantilla').delete().eq('id_plantilla', id);
+    if (error && error.code === '23503') ({ error } = await sb.from('plantilla').update({ archivada: true }).eq('id_plantilla', id)); // tiene sesiones: se archiva
+    if (error) { render(); toast('No se pudo borrar. Revisa la conexión.'); return; }
+    await recargarPlantillas();
+    if (st.sheet === 'crear') { if (draft && draft.al) { st.alu = draft.al; st.sheet = 'alumno'; } else st.sheet = null; draft = null; }
+    render(); toast('Plantilla borrada');
+  } };
+  render();
+}
+
 /* REGISTRO */
 /* calendario de calor: cada día se colorea según el volumen movido, relativo a tu mejor día */
 const DIAS_SEM = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -1006,7 +1091,7 @@ function vCalendario(mias) {
   <div class="calsem" aria-hidden="true"><span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span></div>
   <div class="calgrid">${celdas.join('')}</div>
   <div class="calley" aria-hidden="true">Menos<i class="c0"></i><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>Más</div>
-  ${fd ? `<div class="caldet"><div class="eyebrow">${DIAS_SEM[fd.getDay()]} ${fd.getDate()} de ${MESES[fd.getMonth()]}</div><b>${ss ? ss.map(s => `${esc(s.n)} · ${fmt(vol(s))} kg`).join('<br>') : 'Día de descanso'}</b></div>` : ''}
+  ${fd ? `<div class="caldet"><div class="eyebrow">${DIAS_SEM[fd.getDay()]} ${fd.getDate()} de ${MESES[fd.getMonth()]}</div>${ss ? ss.map(s => s.pend ? `<b>${esc(s.n)} · ${fmt(vol(s))} kg</b>` : `<button class="calses" type="button" data-verses="${s.id}">${esc(s.n)} · ${fmt(vol(s))} kg <span aria-hidden="true">›</span></button>`).join('') : '<b>Día de descanso</b>'}</div>` : ''}
   <div class="grid2" style="margin-top:10px"><div class="stat"><b style="color:var(--lima)">${delMes.length}</b><span>días entrenados este mes</span></div><div class="stat"><b style="color:var(--lima)">${racha} sem.</b><span>seguidas con 3 o más sesiones</span></div></div></section>`;
 }
 function vRegistro() {
@@ -1026,7 +1111,7 @@ function vRegistro() {
   ${wk.map((v, i) => `<div style="display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:4px"><span class="small" style="text-align:center">${(v / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })}t</span><div style="height:${Math.max(3, v / mx * 90)}%;background:${i === 5 ? 'var(--lima)' : 'var(--verde)'};clip-path:polygon(0 8px,100% 0,100% 100%,0 100%)"></div></div>`).join('')}</div>
   <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:4px">${wk.map((_, i) => `<span class="eyebrow" style="text-align:center">${i === 5 ? 'Esta' : '-' + (5 - i)}</span>`).join('')}</div></section>
   <section class="card"><h2>Progreso</h2><select class="sel" id="prog" aria-label="Ejercicio" style="width:100%;margin-bottom:8px">${done.map(n => `<option ${n === st.prog ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${chart(hist)}<p class="small mut" style="margin:6px 0 0">1RM estimado con la fórmula de Epley.</p></section>
-  <section class="card"><h2>Historial</h2><div class="list">${mias.slice(0, 30).map(s => `<div class="item"><span class="grow"><h3>${esc(s.n)}</h3><span class="small mut">${esc(fdate(s.t))} · ${esc(objDe(s.obj).n)} · ${s.dur} min · ${fmt(vol(s))} kg</span>${(() => { const cs = COM.filter(c => c.id_sesion === s.id); return cs.length ? cs.map(c => `<span class="small" style="display:block;margin-top:4px;border-left:2px solid var(--lima);padding-left:8px;white-space:pre-wrap"><b>${esc(c.autor)}:</b> ${esc(c.texto)}</span>`).join('') : ''; })()}</span>${s.pend ? '<span class="tag" style="color:var(--oro)">Por subir</span>' : `<span class="small mut">▲ ${s.likes.size}</span>`}</div>`).join('')}</div></section>`;
+  <section class="card"><h2>Historial</h2><p class="small mut" style="margin:-4px 0 6px">Toca una sesión para verla o corregirla.</p><div class="list">${mias.slice(0, 30).map(s => `<div class="item${s.pend ? '' : ' abre'}"${s.pend ? '' : ` role="button" tabindex="0" data-verses="${s.id}" aria-label="Ver o corregir ${esc(s.n)} del ${esc(fdate(s.t))}"`}><span class="grow"><h3>${esc(s.n)}</h3><span class="small mut">${esc(fdate(s.t))} · ${esc(objDe(s.obj).n)} · ${s.dur} min · ${fmt(vol(s))} kg</span>${(() => { const cs = COM.filter(c => c.id_sesion === s.id); return cs.length ? cs.map(c => `<span class="small" style="display:block;margin-top:4px;border-left:2px solid var(--lima);padding-left:8px;white-space:pre-wrap"><b>${esc(c.autor)}:</b> ${esc(c.texto)}</span>`).join('') : ''; })()}</span>${s.pend ? '<span class="tag" style="color:var(--oro)">Por subir</span>' : `<span class="small mut">▲ ${s.likes.size}</span><span class="chev" aria-hidden="true">›</span>`}</div>`).join('')}</div></section>`;
 }
 
 /* AMIGOS */
@@ -1616,7 +1701,7 @@ function vAlumno(id) {
   ${a.cargando && !a.full ? esqueleto(2, true) : ''}
   ${html}
   <section class="card cut"><h2>Rutinas asignadas</h2>
-   ${ASIG.filter(p => p.al === id).length ? `<div class="list">${ASIG.filter(p => p.al === id).map(p => { const veces = (a.full || a.ses28 || []).filter(s => s.pl === p.id).length; return `<div class="item"><span class="grow"><h3>${esc(p.n)}</h3><span class="small mut">${esc(objDe(p.o).n)} · ${p.e.length} ejercicios · ${veces ? `hecha ${veces} ${veces === 1 ? 'vez' : 'veces'}` : 'aún sin hacer'}</span></span><button class="btn sm" type="button" data-editasig="${p.id}">Editar</button></div>`; }).join('')}</div>` : '<p class="small mut" style="margin:0 0 4px">Aún no le has asignado ninguna rutina.</p>'}
+   ${ASIG.filter(p => p.al === id).length ? `<div class="list">${ASIG.filter(p => p.al === id).map(p => { const veces = (a.full || a.ses28 || []).filter(s => s.pl === p.id).length; return `<div class="item"><span class="grow"><h3>${esc(p.n)}</h3><span class="small mut">${esc(objDe(p.o).n)} · ${p.e.length} ejercicios · ${veces ? `hecha ${veces} ${veces === 1 ? 'vez' : 'veces'}` : 'aún sin hacer'}</span></span><button class="btn sm" type="button" data-editasig="${p.id}">Editar</button><button class="btn sm ghost papelera" type="button" data-borrapl="${p.id}" aria-label="Borrar la rutina ${esc(p.n)}">${ICO_PAPELERA}</button></div>`; }).join('')}</div>` : '<p class="small mut" style="margin:0 0 4px">Aún no le has asignado ninguna rutina.</p>'}
    <button class="btn full" type="button" data-nuevaasig="${id}" style="margin-top:10px">+ Nueva rutina para ${esc(a.nombre)}</button></section>
   <section class="card cut"><h2>Informe mensual</h2>${!v.permiso_datos_fisicos ? '<p class="small mut" style="margin:0">Para crear su informe necesitas que tu alumno te deje ver su peso y su edad: los rangos del mes se calculan con ellos. Puede activarlo en su perfil.</p>' : !a.full ? '<p class="small mut" style="margin:0">Cargando…</p>' : meses.length ? `<div class="row" style="gap:8px"><select class="sel grow" id="mesalu" aria-label="Mes del informe" style="min-height:44px">${meses.map(k => `<option value="${k}">${esc(mesNombre(k)[0].toUpperCase() + mesNombre(k).slice(1))}</option>`).join('')}</select><button class="btn pri" type="button" data-informealu="${id}">Descargar PDF</button></div>` : '<p class="small mut" style="margin:0">Aún no hay sesiones.</p>'}</section>
   <button class="btn ghost full" type="button" data-terminar="${id}" style="color:var(--rojo)">Dejar de entrenar a ${esc(a.nombre)}</button>`;
@@ -1854,7 +1939,7 @@ function render() {
   nav();
   if (st.onb) { $('tabs').hidden = true; $('scr').innerHTML = vOnb(); document.querySelectorAll('.rest,.celeb,.livebar').forEach(x => x.remove()); document.querySelectorAll('.velo,.hoja').forEach(x => x.remove()); if (st.panel) { $('app').insertAdjacentHTML('beforeend', vPanel()); const h = $('hoja'); if (h) swipeCerrar(h); } return; }
   let h;
-  if (st.sheet) h = { ficha: () => vFicha(st.exn), buscar: vBuscar, crear: vCrear, ejform: vEjForm, alumno: () => vAlumno(st.alu), perfil: vPerfil, objetivos: vObjetivos }[st.sheet]();
+  if (st.sheet) h = { ficha: () => vFicha(st.exn), buscar: vBuscar, crear: vCrear, ejform: vEjForm, alumno: () => vAlumno(st.alu), perfil: vPerfil, objetivos: vObjetivos, sesion: vSesion }[st.sheet]();
   else if (st.live && (st.tab === 'entrenar' || st.liveFocus)) h = vLive();
   else h = { inicio: vInicio, entrenar: vEntrenar, rangos: vRangos, registro: vRegistro, amigos: vAmigos }[st.tab]();
   $('scr').innerHTML = h; if (nuevaPantalla) $('scr').scrollTop = 0;
@@ -1867,6 +1952,7 @@ function render() {
   if (st.rest) pintaDescanso();
   if (st.celeb) $('app').insertAdjacentHTML('beforeend', vCeleb());
   if (st.confirm) $('app').insertAdjacentHTML('beforeend', vConfirm());
+  if (st.pregunta) $('app').insertAdjacentHTML('beforeend', vPregunta());
   document.querySelectorAll('.velo,.hoja').forEach(x => x.remove());
   if (st.panel) { $('app').insertAdjacentHTML('beforeend', vPanel()); const h = $('hoja'); if (h) { const f = h.querySelector('[data-empezar],[data-cerrarpanel].btn'); if (f) f.focus({ preventScroll: true }); swipeCerrar(h); } }
   else if (st.logro) { $('app').insertAdjacentHTML('beforeend', vLogro(st.logro)); const h = $('hoja'); if (h) { h.querySelector('[data-cerrarlogro].btn').focus({ preventScroll: true }); swipeCerrar(h); } }
@@ -1880,7 +1966,7 @@ function render() {
 // Al entrar en una pantalla secundaria se guarda una «foto» de la anterior (su HTML y su scroll):
 // es lo que asoma por debajo mientras arrastras. Al soltar se vuelve con el mismo botón «← Volver».
 let debajo = {}, sinAnimar = false;
-const GESTO_EN = ['ficha', 'buscar', 'objetivos', 'perfil', 'alumno']; // no en el editor ni en la sesión: no se pierde nada sin querer
+const GESTO_EN = ['ficha', 'buscar', 'objetivos', 'perfil', 'alumno', 'sesion']; // no en el editor ni en la sesión: no se pierde nada sin querer
 function fotoAnterior() {
   const nueva = vistaActual(), vieja = vistaAnt, scr = $('scr');
   if (!nueva.startsWith('hoja:')) { debajo = {}; return; }
@@ -1889,7 +1975,7 @@ function fotoAnterior() {
   debajo[nueva] = { key: vieja, html: scr.innerHTML, top: scr.scrollTop, pb: scr.style.paddingBottom };
   return true; // pantalla nueva: empieza arriba
 }
-const gestoPermitido = () => !st.onb && GESTO_EN.includes(st.sheet) && !st.panel && !st.logro && !st.confirm && !st.celeb && !!$('scr').querySelector('.back[data-close]');
+const gestoPermitido = () => !st.onb && GESTO_EN.includes(st.sheet) && !(st.sheet === 'sesion' && edCambios()) && !st.panel && !st.logro && !st.confirm && !st.pregunta && !st.celeb && !!$('scr').querySelector('.back[data-close]');
 function volverAtras(conGesto) {
   const b = $('scr').querySelector('.back[data-close]'); if (!b) return false;
   const foto = debajo[vistaActual()];
@@ -1963,7 +2049,7 @@ function volverAtras(conGesto) {
 let enHistorial = false, ignoraPop = false;
 try { if (history.state && history.state.vynt) history.replaceState(null, ''); } catch { }
 function historialSync() {
-  const quiero = !!(st.sheet || st.panel || st.logro) && !st.onb;
+  const quiero = !!(st.sheet || st.panel || st.logro || st.pregunta) && !st.onb;
   try {
     if (quiero && !enHistorial) { history.pushState({ vynt: 1 }, ''); enHistorial = true; }
     else if (!quiero && enHistorial) { enHistorial = false; ignoraPop = true; history.back(); }
@@ -1973,6 +2059,7 @@ addEventListener('popstate', () => {
   if (ignoraPop) { ignoraPop = false; return; }
   enHistorial = false;
   const q = s => document.querySelector(s);
+  if (st.pregunta) { st.pregunta = null; render(); historialSync(); return; }
   if (st.confirm || st.celeb) { historialSync(); return; }
   if (st.panel && q('[data-cerrarpanel]')) { q('[data-cerrarpanel]').click(); }
   else if (st.logro && q('[data-cerrarlogro]')) { q('[data-cerrarlogro]').click(); }
@@ -2061,7 +2148,7 @@ function toast(t, deshacer) {
 /* eventos */
 document.addEventListener('click', async ev => {
   { const b = ev.target.closest && ev.target.closest('[data-aj]'); if (b) { if (ev.detail === 0) ajustaPeso(b.dataset.aj); return; } }
-  const b = ev.target.closest('button,[data-m],[data-cerrarlogro],[data-cerrarpanel]'); if (!b) return; const d = b.dataset;
+  const b = ev.target.closest('button,[data-m],[data-cerrarlogro],[data-cerrarpanel],[data-verses]'); if (!b) return; const d = b.dataset;
   if (d.auth) { st.auth = d.auth; showAuth(); return; }
   if (d.verpass !== undefined) { const i = b.parentElement.querySelector('input'); const v = i.type === 'password'; i.type = v ? 'text' : 'password'; b.textContent = v ? 'Ocultar' : 'Ver'; b.setAttribute('aria-label', v ? 'Ocultar contraseña' : 'Mostrar contraseña'); return; }
 
@@ -2155,6 +2242,15 @@ document.addEventListener('click', async ev => {
   if (d.m && b.closest('.tap')) { if (st.tab === 'inicio' && !st.sheet) { st.musSem = st.musSem === d.m ? null : d.m; } else st.mus = st.mus === d.m ? null : d.m; render(); return; }
   if (d.mus !== undefined) { st.mus = null; render(); return; }
   if (d.ex) { st.prevSheet = st.sheet; st.sheet = 'ficha'; st.exn = d.ex; render(); $('scr').scrollTop = 0; return; }
+  if (d.verses) { abrirSesion(+d.verses); return; }
+  if (d.edser) { ed.abierta = ed.abierta === d.edser ? null : d.edser; render(); return; }
+  if (d.edaj) { const [i, j, sg] = d.edaj.split(':').map(Number), x = ed.items[i].sets[j]; x.w = Math.max(0, Math.round((x.w + sg * pasoPeso(ed.items[i].ex)) * 100) / 100); vibrar('ajuste'); render(); return; }
+  if (d.borser) { const [i, j] = ij(d.borser), x = ed.items[i].sets[j]; x.del = !x.del; if (ed.abierta === d.borser) ed.abierta = null; render(); if (x.del) toast(`Serie ${j + 1} quitada · se borra al guardar`, () => { x.del = false; }); return; }
+  if (d.edguardar !== undefined) { guardarSesionEditada(); return; }
+  if (d.edborrar !== undefined) { preguntaBorrarSesion(); return; }
+  if (d.borrapl) { preguntaBorrarPlantilla(+d.borrapl); return; }
+  if (d.preg) { const p = st.pregunta; st.pregunta = null; if (d.preg === 'si' && p && p.fn) { p.fn(); return; } render(); return; }
+  if (d.close !== undefined && st.sheet === 'sesion' && edCambios()) { st.pregunta = { t: '¿Descartar los cambios?', d: 'Has corregido o quitado series sin guardar.', no: 'Seguir editando', si: 'Descartar', fn: () => { ed = null; st.sheet = null; render(); } }; render(); return; }
   if (d.close !== undefined) { if (st.sheet === 'ficha' && st.prevSheet) { st.sheet = st.prevSheet; st.prevSheet = null; } else if (st.sheet === 'buscar' && bq.pick === 'plant') { st.sheet = 'crear'; bq.pick = null; } else if (st.sheet === 'crear' && draft && draft.al) { st.alu = draft.al; st.sheet = 'alumno'; } else { st.sheet = null; bq.pick = null; } render(); return; }
   if (d.seg) { st.seg = d.seg; render(); return; }
   if (d.open === 'buscar') { bq.pick = null; st.prevSheet = null; st.sheet = 'buscar'; render(); return; }
@@ -2175,7 +2271,8 @@ document.addEventListener('click', async ev => {
     try { await guardarPlantilla(); if (draft.al) { st.alu = draft.al; st.sheet = 'alumno'; toast('Rutina asignada'); } else { st.sheet = null; st.seg = 'mias'; toast('Plantilla guardada'); } } catch (e) { console.error(e); toast(String(e.message || '').includes('VYNT_PROPIOS') ? 'Las rutinas para alumnos solo pueden llevar ejercicios del catálogo.' : 'No se pudo guardar la plantilla.'); }
     st.busy = false; render(); return;
   }
-  if (d.delpl !== undefined) {
+  if (d.delpl !== undefined) { if (draft && draft.id != null) preguntaBorrarPlantilla(draft.id); return; }
+  if (d.delpl_viejo !== undefined) {
     if (sinRed()) return;
     const { error } = await sb.from('plantilla').delete().eq('id_plantilla', draft.id);
     if (error) { toast(error.code === '23503' ? (draft.al ? 'Tu alumno ya la ha usado: no se puede borrar, pero puedes editarla.' : 'No se puede borrar: ya tiene sesiones registradas.') : 'No se pudo borrar.'); return; }
@@ -2232,6 +2329,8 @@ document.addEventListener('input', ev => {
   if (t.id === 'qa') { fa.q = t.value; buscarAmigos(); renderKeep('qa'); return; }
   if (t.id === 'qal') { fal.q = t.value; buscarAlumnos(); renderKeep('qal'); return; }
   if (t.id === 'comtxt') { if (st.panel) st.panel.txt = t.value; const c = $('comcnt'); if (c) c.textContent = t.value.length + '/500'; return; }
+  if (d.ew) { const [i, j] = ij(d.ew); ed.items[i].sets[j].w = Math.max(0, +String(t.value).replace(',', '.') || 0); marcaCambio(); return; }
+  if (d.er) { const [i, j] = ij(d.er); ed.items[i].sets[j].r = Math.max(1, Math.min(100, Math.round(+t.value) || 1)); marcaCambio(); return; }
   if (d.w) { const [i, j] = ij(d.w); st.live.items[i].sets[j].w = Math.max(0, +String(t.value).replace(',', '.') || 0); guardarLive(); return; }
   if (d.r) { const [i, j] = ij(d.r); st.live.items[i].sets[j].r = Math.max(1, Math.round(+t.value) || 1); guardarLive(); return; }
   if (d.f) { draft.e[+d.i][d.f] = Math.max(d.f === 'd' ? 0 : 1, +t.value || 0); return; }

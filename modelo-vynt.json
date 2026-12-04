@@ -30,6 +30,7 @@
         "Id plantilla",
         "Nombre",
         "Fecha de creación",
+        "Archivada",
         "Id usuario",
         "Id objetivo",
         "Id alumno"

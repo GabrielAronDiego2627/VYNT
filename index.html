@@ -7,7 +7,7 @@
 <link rel="icon" href="icono.svg?v=3" type="image/svg+xml">
 <link rel="manifest" href="manifest.json?v=3">
 <link rel="apple-touch-icon" href="icono-180.png?v=3">
-<link rel="modulepreload" href="app.js?v=46"><link rel="modulepreload" href="formas.js?v=46">
+<link rel="modulepreload" href="app.js?v=47"><link rel="modulepreload" href="formas.js?v=47">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/auth-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/postgrest-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/realtime-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/storage-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/functions-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/phoenix@0.4.5/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/iceberg-js@0.8.1/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/tslib@2.8.1/+esm" crossorigin>
 <link rel="preconnect" href="https://hwcttyychoedsvvuktqb.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -304,6 +304,26 @@ button.av{width:44px;height:44px}
 .debajo>.scr{height:100%;overflow:hidden}
 .debajo .sombra{position:absolute;inset:0;background:#000;opacity:.5;pointer-events:none}
 .scr.arrastra{position:relative;z-index:1;will-change:transform;box-shadow:-16px 0 32px rgba(0,0,0,.55)}
+/* corregir sesiones */
+.item.abre{cursor:pointer;margin:0 -8px;padding-left:8px;padding-right:8px}
+.item.abre:hover,.item.abre:focus-visible{background:var(--s2)}
+.item.abre:focus-visible{outline:2px solid var(--lima);outline-offset:-2px}
+.chev{color:var(--lima);font:700 22px/1 "Barlow",sans-serif;margin-left:4px}
+.calses{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;background:none;border:0;border-bottom:1px solid var(--ln);color:var(--ink);font:700 16px "Barlow",sans-serif;text-align:left;padding:0;cursor:pointer}
+.calses span{color:var(--lima);font-size:22px}
+.edrow{display:grid;grid-template-columns:16px minmax(0,1fr) auto 44px 44px;gap:6px;align-items:center;min-height:52px;border-bottom:1px solid var(--ln);margin:0 -8px;padding:4px 8px}
+.edrow:last-child{border-bottom:0}
+.edrow>b{color:var(--mut);font:700 15px "Barlow Condensed",sans-serif}
+.edval{font:700 20px/1.15 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.edrow .ic{width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:var(--s2);border:1px solid var(--ln);color:var(--ink);font-size:15px;cursor:pointer;padding:0}
+.edrow .ic.rojo{color:#FF8A8A}
+.edrow.raro{background:rgba(255,75,75,.1)}
+.edrow.raro .edval{color:#FF8A8A}
+.edrow.quitada{opacity:.55}
+.edrow.quitada .edval s{text-decoration-thickness:2px}
+.edrow.quitada{grid-template-columns:16px minmax(0,1fr) auto auto}
+.edrow.abierta{grid-template-columns:16px minmax(0,1.7fr) minmax(0,.8fr) 44px;background:var(--lima-bg,#123A10)}
+.papelera{color:#FF8A8A;min-width:44px;padding:0;display:inline-flex;align-items:center;justify-content:center}
 </style></head>
 <body>
 <div class="phone" id="app">
@@ -311,5 +331,5 @@ button.av{width:44px;height:44px}
   <div class="scr" id="scr" hidden></div>
   <nav class="tabs" id="tabs" aria-label="Secciones" hidden></nav>
 </div>
-<script type="module" src="app.js?v=46"></script>
+<script type="module" src="app.js?v=47"></script>
 </body></html>
