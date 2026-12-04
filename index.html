@@ -254,6 +254,20 @@ textarea.txt{display:block;width:100%;box-sizing:border-box;font:inherit;font-si
 .hexrest .hexnum span{position:absolute;left:0;right:0;top:calc(50% + 15px);text-align:center;margin:0}
 .toast.conundo{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px}.toast.conundo span{flex:1}
 .undo{border:0;background:transparent;color:var(--lima);font:700 14px/1 Barlow,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:10px 10px;cursor:pointer;min-height:40px}
+/* transiciones entre pantallas */
+.scr.entraD>*{animation:vEntraD .3s cubic-bezier(.2,.8,.2,1) both}.scr.entraI>*{animation:vEntraI .3s cubic-bezier(.2,.8,.2,1) both}
+.scr.crece>*{animation:vCrece .34s cubic-bezier(.2,.8,.2,1) both}
+@keyframes vEntraD{from{transform:translateX(36px);opacity:0}to{transform:none;opacity:1}}
+@keyframes vEntraI{from{transform:translateX(-36px);opacity:0}to{transform:none;opacity:1}}
+@keyframes vCrece{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+/* esqueletos de carga */
+.esq{display:flex;flex-direction:column;gap:10px;margin-top:10px}.esqc{display:block}.esqf{display:flex;gap:12px;align-items:center}
+.sk{display:block;background:linear-gradient(90deg,#141A16 0%,#1E2722 40%,#141A16 80%);background-size:300% 100%;animation:skBrilla 1.3s linear infinite}
+@keyframes skBrilla{from{background-position:100% 0}to{background-position:-50% 0}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
+/* estados vacíos ilustrados */
+.vacio{display:flex;gap:14px;align-items:center;background:var(--s1);padding:12px 14px}.vacio img{flex:none;width:88px;height:88px;display:block}
+.vacio b{display:block;font-size:16px;line-height:1.2}.vacio p{margin:4px 0 8px;color:var(--mut);font-size:13px;line-height:1.4}.vacio p:last-child{margin-bottom:0}
 </style></head>
 <body>
 <div class="phone" id="app">
@@ -261,5 +275,5 @@ textarea.txt{display:block;width:100%;box-sizing:border-box;font:inherit;font-si
   <div class="scr" id="scr" hidden></div>
   <nav class="tabs" id="tabs" aria-label="Secciones" hidden></nav>
 </div>
-<script type="module" src="app.js?v=38"></script>
+<script type="module" src="app.js?v=40"></script>
 </body></html>

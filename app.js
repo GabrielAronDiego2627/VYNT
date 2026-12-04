@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=38';
+import { FORMAS } from './formas.js?v=40';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -453,7 +453,7 @@ function vRangos() {
     const t = umbrales(EX[n], u.g); const pct = o.o >= top ? 100 : Math.round((o.aj - t[o.o]) / ((t[o.o + 1] - t[o.o]) || 1) * 100);
     return `<button class="item" type="button" data-ex="${esc(n)}" style="flex-wrap:wrap">${mini(n)}<span class="grow"><h3>${esc(n)}</h3><span class="small mut">1RM estimado ${kg(o.v)}</span></span>${rk(o.o)}
    <span style="flex-basis:100%"><span class="bar"><i style="width:${Math.max(4, pct)}%;background:${R[Math.min(top, o.o + 1)].c}"></i></span><span class="small mut">${o.o >= top ? 'Rango máximo alcanzado' : `${u.id === YO ? 'Te faltan' : 'Le faltan'} <b style="color:var(--ink)">${kg(o.next)}</b> para ${esc(R[o.o + 1].n)}`}</span></span></button>`;
-  }).join('')}</div>` : `<div class="empty">${sel ? 'Sin marcas en este músculo todavía.' : 'Todavía no hay marcas. Termina una sesión para empezar a subir de rango.'}</div>`}</section>`;
+  }).join('')}</div>` : (sel ? vacio('marcas', 'Sin marcas en este músculo', 'Haz un ejercicio que lo trabaje y aparecerá aquí.') : vacio('marcas', 'Todavía no hay marcas', 'Termina una sesión para empezar a subir de rango.'))}</section>`;
 }
 
 /* OBJETIVOS DE ENTRENAMIENTO (ACSM 2009, NSCA) */
@@ -605,8 +605,8 @@ function vEntrenar() {
   const ps = st.seg === 'vynt' ? VYNT_PL : st.seg === 'ent' ? DE_ENT : MINE;
   return `<div class="top"><div><div class="eyebrow">Entrenar</div><h1>Elige rutina</h1></div><div class="row" style="gap:6px"><button class="btn sm" type="button" data-open="objetivos">Objetivos</button><button class="btn sm" type="button" data-open="buscar">Ejercicios</button></div></div>
   <div class="seg" role="group" aria-label="Rutinas"><button type="button" data-seg="vynt" aria-pressed="${st.seg === 'vynt'}">Rutinas VYNT</button><button type="button" data-seg="mias" aria-pressed="${st.seg === 'mias'}">Mis plantillas</button>${hayEnt ? `<button type="button" data-seg="ent" aria-pressed="${st.seg === 'ent'}">De mi entrenador</button>` : ''}</div>
-  ${st.seg === 'ent' && !ps.length ? `<div class="empty" style="margin-bottom:12px">${esc(miEntrenador()?.nombre || 'Tu entrenador')} aún no te ha asignado ninguna rutina.</div>` : ''}
-  ${st.seg === 'mias' ? `<div class="grid2" style="margin-bottom:12px"><button class="btn" type="button" data-open="crear">+ Crear plantilla</button><button class="btn" type="button" data-libre>Sesión libre</button></div>${ps.length ? '' : '<div class="empty" style="margin-bottom:12px">Aún no tienes plantillas. Crea una o haz una sesión libre: se guardará como plantilla al terminarla.</div>'}` : ''}
+  ${st.seg === 'ent' && !ps.length ? vacio('rutinas', 'Sin rutinas asignadas', `${esc(miEntrenador()?.nombre || 'Tu entrenador')} aún no te ha asignado ninguna rutina.`, '', 'margin-bottom:12px') : ''}
+  ${st.seg === 'mias' ? `<div class="grid2" style="margin-bottom:12px"><button class="btn" type="button" data-open="crear">+ Crear plantilla</button><button class="btn" type="button" data-libre>Sesión libre</button></div>${ps.length ? '' : vacio('rutinas', 'Aún no tienes plantillas', 'Crea una o haz una sesión libre: se guardará como plantilla al terminarla.', '', 'margin-bottom:12px')}` : ''}
   ${ps.map((p, i) => {
     const ms = [...new Set(p.e.map(x => EX[x.n].p))].slice(0, 4); return `<section class="card cut"><div class="row between"><h2 style="margin:0">${esc(p.n)}</h2><span class="eyebrow">${p.e.length} ejercicios</span></div>
    <div style="margin:8px 0 10px">${st.seg === 'ent' ? `<span class="tag objtag">De ${esc(miEntrenador()?.nombre || 'tu entrenador')}</span>` : ''}<span class="tag objtag">${esc(objDe(p.o).n)}</span>${ms.map(m => `<span class="tag">${esc(m)}</span>`).join('')}</div>
@@ -993,7 +993,7 @@ function vCalendario(mias) {
 }
 function vRegistro() {
   const mias = S.filter(s => s.u === YO).sort((a, b) => b.t - a.t);
-  if (!mias.length) return `<div class="top"><div><div class="eyebrow">Registro</div><h1>Tu progreso</h1></div></div><div class="empty">Cuando termines tu primera sesión, aquí verás tu volumen semanal, tu progreso y tu historial.</div>`;
+  if (!mias.length) return `<div class="top"><div><div class="eyebrow">Registro</div><h1>Tu progreso</h1></div></div>${vacio('sesiones', 'Aún no has entrenado', 'Cuando termines tu primera sesión, aquí verás tu calendario, tu volumen semanal y tu progreso.', '<button class="btn sm pri" type="button" data-go="entrenar">Empezar sesión</button>')}`;
   const hoy = now0();
   const wk = []; for (let i = 5; i >= 0; i--) { const a = hoy - (i + 1) * 7 * DAY, b = hoy - i * 7 * DAY; wk.push(mias.filter(s => s.t > a && s.t <= b).reduce((x, s) => x + vol(s), 0)); }
   const mx = Math.max(...wk, 1);
@@ -1022,7 +1022,7 @@ function vAmigos() {
   if (st.feed === 'alu') return head + vAlumnos();
   if (st.feed === 'act') {
     const feed = S.filter(s => s.u !== YO && s.t > Date.now() - 14 * DAY).sort((a, b) => b.t - a.t).slice(0, 25);
-    if (!feed.length) return head + `<div class="empty">${fr.length ? 'Tus amigos no han entrenado en los últimos 14 días.' : 'Aún no tienes amigos en VYNT.'}<br><button class="btn sm" type="button" data-feed="gest" style="margin-top:10px">Buscar amigos</button></div>`;
+    if (!feed.length) return head + (fr.length ? vacio('amigos', 'Todo tranquilo por aquí', 'Tus amigos no han entrenado en los últimos 14 días.') : vacio('amigos', 'Entrenar solo cuesta más', 'Añade amigos para ver sus sesiones y competir con ellos.', '<button class="btn sm pri" type="button" data-feed="gest">Buscar amigos</button>'));
     return head + feed.map(s => {
       const u = UID[s.u]; const top = s.series.filter(x => x.tipo === 'E').reduce((a, x) => !a || e1(x.w, x.r) > e1(a.w, a.r) ? x : a, null);
       return `<section class="card cut"><div class="row"><span class="av" style="background:${u.c}">${esc(u.n[0])}</span><span class="grow" style="flex:1"><h3>${esc(u.n)}</h3><span class="small mut">${esc(fdate(s.t))} · ${esc(s.n)}</span></span></div>
@@ -1035,7 +1035,7 @@ function vAmigos() {
   const sorted = allU.sort((a, b) => st.rankBy === 'vol' ? b.v - a.v : (b.r.glob - a.r.glob) || (Object.values(b.r.mus).reduce((x, y) => x + y, 0) - Object.values(a.r.mus).reduce((x, y) => x + y, 0)));
   return head + `<div class="seg" role="group" aria-label="Ordenar ranking"><button type="button" data-rby="vol" aria-pressed="${st.rankBy === 'vol'}">Volumen semana</button><button type="button" data-rby="niv" aria-pressed="${st.rankBy === 'niv'}">Nivel</button></div>
   <section class="card"><div class="list">${sorted.map((x, i) => `<button class="item" type="button" data-map="${x.u.id}"><span class="pos">${i + 1}</span><span class="av" style="background:${x.u.c}">${esc(x.u.n[0])}</span><span class="grow"><h3>${x.u.id === YO ? 'Tú' : esc(x.u.n)}</h3><span class="small mut">${fmt(x.v)} kg esta semana</span></span>${rk(x.r.glob)}</button>`).join('')}</div></section>
-  ${fr.length ? '' : '<div class="empty">Añade amigos para competir con ellos.<br><button class="btn sm" type="button" data-feed="gest" style="margin-top:10px">Buscar amigos</button></div>'}`;
+  ${fr.length ? '' : vacio('amigos', 'Sin rivales todavía', 'Añade amigos para competir con ellos en el ranking.', '<button class="btn sm pri" type="button" data-feed="gest">Buscar amigos</button>')}`;
 }
 function relacion(id) { return AM.find(a => (a.id_usuario === YO && a.id_amigo === id) || (a.id_amigo === YO && a.id_usuario === id)); }
 function vGestion() {
@@ -1552,7 +1552,7 @@ function vAlumnos() {
   }).join('') : '<p class="small mut" style="margin:8px 0 0">No hay nadie con ese nombre.</p>'}</div></section>
   ${env.length ? `<section class="card"><h2>Invitaciones enviadas</h2><div class="list">${env.map(v => `<div class="item"><span class="grow"><h3>${esc(v.nombre)}</h3><span class="small mut">Pendiente</span></span><button class="btn sm" type="button" data-terminar="${v.id_alumno}">Cancelar</button></div>`).join('')}</div></section>` : ''}
   <section class="card cut"><div class="row between"><h2 style="margin:0">Tus alumnos</h2><span class="eyebrow">${al.length}/30</span></div>
-  ${!al.length ? '<div class="empty" style="margin-top:10px">Aún no tienes alumnos. Búscalos por su nombre e invítalos.</div>' : st.alumnosCargando && !st.alumnosListos ? '<p class="small mut">Cargando…</p>' : `<div class="list" style="margin-top:8px">${al.map(v => {
+  ${!al.length ? vacio('alumnos', 'Aún no tienes alumnos', 'Búscalos por su nombre e invítalos: verás su progreso, podrás asignarles rutinas y comentar sus sesiones.', '', 'margin-top:10px') : st.alumnosCargando && !st.alumnosListos ? esqueleto(3) : `<div class="list" style="margin-top:8px">${al.map(v => {
     const av = avisosAlumno(v.id_alumno);
     return `<button class="item" type="button" data-alumno="${v.id_alumno}" style="align-items:flex-start"><span class="av" style="background:var(--lima);color:var(--onl)">${esc(v.nombre[0])}</span><span class="grow"><h3>${esc(v.nombre)}</h3>
      ${av.length ? av.slice(0, 3).map(x => `<span class="small" style="display:block;color:${x.n >= 3 ? 'var(--rojo)' : '#D9AE2B'}">⚠ ${esc(x.t)}</span>`).join('') : '<span class="small" style="display:block;color:var(--lima)">Todo en orden</span>'}</span><span class="mut" aria-hidden="true">›</span></button>`;
@@ -1582,7 +1582,7 @@ function vAlumno(id) {
   const meses = a.full ? [...new Set(a.full.map(s => mesClave(s.t)))].sort((x, y) => y - x) : [];
   return `<button class="back" type="button" data-close>← Volver</button>
   <h1 style="margin:6px 0 8px">${esc(a.nombre)}</h1><div style="margin-bottom:10px"><span class="tag objtag">Tu alumno desde el ${esc(fechaCorta(v.fecha_alta))}</span><span class="tag">${v.permiso_datos_fisicos ? 'Ves su peso y su edad' : 'Sin acceso a su peso y su edad'}</span></div>
-  ${a.cargando && !a.full ? '<p class="small mut">Cargando su historial…</p>' : ''}
+  ${a.cargando && !a.full ? esqueleto(2, true) : ''}
   ${html}
   <section class="card cut"><h2>Rutinas asignadas</h2>
    ${ASIG.filter(p => p.al === id).length ? `<div class="list">${ASIG.filter(p => p.al === id).map(p => { const veces = (a.full || a.ses28 || []).filter(s => s.pl === p.id).length; return `<div class="item"><span class="grow"><h3>${esc(p.n)}</h3><span class="small mut">${esc(objDe(p.o).n)} · ${p.e.length} ejercicios · ${veces ? `hecha ${veces} ${veces === 1 ? 'vez' : 'veces'}` : 'aún sin hacer'}</span></span><button class="btn sm" type="button" data-editasig="${p.id}">Editar</button></div>`; }).join('')}</div>` : '<p class="small mut" style="margin:0 0 4px">Aún no le has asignado ninguna rutina.</p>'}
@@ -1795,6 +1795,25 @@ async function pantallaEncendida() {
     else if (!quiero && bloqueoPantalla) { const b = bloqueoPantalla; bloqueoPantalla = null; await b.release(); }
   } catch { bloqueoPantalla = null; }
 }
+/* estados vacíos ilustrados con el muñeco verde */
+const vacio = (img, titulo, texto, boton = '', estilo = '') => `<div class="vacio cut" style="${estilo}"><img src="img/vacio-${img}.jpg" alt="" width="88" height="88"><div><b>${titulo}</b><p>${texto}</p>${boton}</div></div>`;
+/* pantallas de carga: siluetas de las tarjetas con un brillo mientras llegan los datos */
+const esqueleto = (n = 3, grafica = false) => `<div class="esq" role="status" aria-label="Cargando">${grafica ? '<div class="card cut esqc"><i class="sk" style="width:40%;height:12px"></i><i class="sk" style="height:110px;margin-top:10px"></i></div>' : ''}${Array.from({ length: n }, (_, i) => `<div class="card esqc esqf"><i class="sk" style="width:44px;height:44px;flex:none"></i><span style="flex:1;display:flex;flex-direction:column;gap:7px"><i class="sk" style="height:12px;width:${70 - i * 8}%"></i><i class="sk" style="height:10px;width:${45 - i * 5}%"></i></span></div>`).join('')}</div>`;
+/* transiciones: la pantalla entra desde el lado hacia el que vas; la ficha crece desde lo que has tocado */
+let vistaAnt = null, toque = null;
+document.addEventListener('pointerdown', ev => { toque = { x: ev.clientX, y: ev.clientY, t: Date.now() }; }, true);
+const vistaActual = () => st.onb ? 'onb' : st.sheet ? 'hoja:' + st.sheet : (st.live && (st.tab === 'entrenar' || st.liveFocus)) ? 'live' : 'tab:' + st.tab;
+function animaVista() {
+  const v = vistaActual(), ant = vistaAnt; vistaAnt = v;
+  if (!ant || ant === v || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const scr = $('scr'), hijos = [...scr.children]; let clase;
+  if (v.startsWith('hoja:') && !ant.startsWith('hoja:')) clase = 'crece';
+  else if (v.startsWith('tab:') && ant.startsWith('tab:')) { const o = k => TABS.findIndex(t => 'tab:' + t[0] === k); clase = o(v) > o(ant) ? 'entraD' : 'entraI'; }
+  else clase = v.startsWith('hoja:') ? 'entraD' : 'entraI';
+  if (clase === 'crece' && toque && Date.now() - toque.t < 1500) hijos.forEach(h => { const r = h.getBoundingClientRect(); h.style.transformOrigin = `${Math.round(toque.x - r.left)}px ${Math.round(toque.y - r.top)}px`; });
+  scr.classList.remove('entraD', 'entraI', 'crece'); void scr.offsetWidth; scr.classList.add(clase);
+  clearTimeout(animaVista.t); animaVista.t = setTimeout(() => { scr.classList.remove(clase); hijos.forEach(h => { h.style.transformOrigin = ''; }); }, 450);
+}
 function render() {
   if (!YO || !ME) return;
   $('scr').hidden = false; $('tabs').hidden = false; $('scr').style.paddingBottom = '';
@@ -1819,7 +1838,7 @@ function render() {
   else if (st.logro) { $('app').insertAdjacentHTML('beforeend', vLogro(st.logro)); const h = $('hoja'); if (h) { h.querySelector('[data-cerrarlogro].btn').focus({ preventScroll: true }); swipeCerrar(h); } }
   clearInterval(fotoTimer); const f = document.querySelector('.foto');
   if (f) { let k = 0; fotoTimer = setInterval(() => { k = 1 - k; const im = f.querySelectorAll('img'); im[1].style.opacity = k; f.querySelector('.paso').textContent = k ? 'Final' : 'Inicio'; }, 1200); }
-  animaRuedas(); st.sello = null; pantallaEncendida();
+  animaVista(); animaRuedas(); st.sello = null; pantallaEncendida();
   if (st.live) guardarLive();
 }
 function swipeCerrar(h) {

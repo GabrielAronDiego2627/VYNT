@@ -4,7 +4,7 @@
 // - Datos de Supabase (solo lecturas): primero la red y, sin conexión, la última respuesta guardada.
 //   Las escrituras nunca se guardan aquí: las sesiones sin conexión las encola la app.
 const APP = 'vynt-app-v1', FOTOS = 'vynt-fotos-v1', LIBS = 'vynt-libs-v1', DATOS = 'vynt-datos-v1';
-const BASE = ['/', '/app.js', '/formas.js', '/manifest.json', '/icono.svg', '/icono-192.png', '/icono-512.png', '/privacidad', '/informe.js']; // sin .html: Vercel redirige a la URL limpia
+const BASE = ['/', '/app.js', '/formas.js', '/manifest.json', '/icono.svg', '/icono-192.png', '/icono-512.png', '/privacidad', '/informe.js', ...['sesiones', 'amigos', 'comentarios', 'alumnos', 'marcas', 'rutinas'].map(n => `/img/vacio-${n}.jpg`)]; // sin .html: Vercel redirige a la URL limpia
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(APP).then(c => Promise.all(BASE.map(u => c.add(u).catch(() => { })))).then(() => self.skipWaiting()));
