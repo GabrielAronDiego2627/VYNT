@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
-import { FORMAS } from './formas.js?v=45';
+import { FORMAS } from './formas.js?v=46';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -1837,6 +1837,7 @@ document.addEventListener('pointerdown', ev => { toque = { x: ev.clientX, y: ev.
 const vistaActual = () => st.onb ? 'onb' : st.sheet ? 'hoja:' + st.sheet : (st.live && (st.tab === 'entrenar' || st.liveFocus)) ? 'live' : 'tab:' + st.tab;
 function animaVista() {
   const v = vistaActual(), ant = vistaAnt; vistaAnt = v;
+  if (sinAnimar) { sinAnimar = false; return; }
   if (!ant || ant === v || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const scr = $('scr'), hijos = [...scr.children]; let clase;
   if (v.startsWith('hoja:') && !ant.startsWith('hoja:')) clase = 'crece';
@@ -1848,6 +1849,7 @@ function animaVista() {
 }
 function render() {
   if (!YO || !ME) return;
+  const nuevaPantalla = fotoAnterior();
   $('scr').hidden = false; $('tabs').hidden = false; $('scr').style.paddingBottom = '';
   nav();
   if (st.onb) { $('tabs').hidden = true; $('scr').innerHTML = vOnb(); document.querySelectorAll('.rest,.celeb,.livebar').forEach(x => x.remove()); document.querySelectorAll('.velo,.hoja').forEach(x => x.remove()); if (st.panel) { $('app').insertAdjacentHTML('beforeend', vPanel()); const h = $('hoja'); if (h) swipeCerrar(h); } return; }
@@ -1855,7 +1857,7 @@ function render() {
   if (st.sheet) h = { ficha: () => vFicha(st.exn), buscar: vBuscar, crear: vCrear, ejform: vEjForm, alumno: () => vAlumno(st.alu), perfil: vPerfil, objetivos: vObjetivos }[st.sheet]();
   else if (st.live && (st.tab === 'entrenar' || st.liveFocus)) h = vLive();
   else h = { inicio: vInicio, entrenar: vEntrenar, rangos: vRangos, registro: vRegistro, amigos: vAmigos }[st.tab]();
-  $('scr').innerHTML = h;
+  $('scr').innerHTML = h; if (nuevaPantalla) $('scr').scrollTop = 0;
   document.querySelectorAll('.rest,.celeb,.livebar').forEach(x => x.remove());
   if (st.live && !st.rest && st.tab !== 'entrenar' && !st.sheet) $('app').insertAdjacentHTML('beforeend', `<button class="rest livebar" type="button" data-go="entrenar" style="border:0;width:100%;text-align:left"><span style="flex:1">● Sesión en curso: ${esc(st.live.n)}</span><b style="font-size:16px;min-width:0">VOLVER ›</b></button>`);
   if (st.rest) $('app').insertAdjacentHTML('beforeend', `<div class="rest hexrest" role="timer" aria-label="Descanso">
@@ -1871,8 +1873,113 @@ function render() {
   clearInterval(fotoTimer); const f = document.querySelector('.foto');
   if (f) { let k = 0; fotoTimer = setInterval(() => { k = 1 - k; const im = f.querySelectorAll('img'); im[1].style.opacity = k; f.querySelector('.paso').textContent = k ? 'Final' : 'Inicio'; }, 1200); }
   animaVista(); animaRuedas(); st.sello = null; pantallaEncendida();
+  historialSync();
   if (st.live) guardarLive();
 }
+/* DESLIZAR PARA VOLVER (como en el iPhone) y botón «atrás» de Android */
+// Al entrar en una pantalla secundaria se guarda una «foto» de la anterior (su HTML y su scroll):
+// es lo que asoma por debajo mientras arrastras. Al soltar se vuelve con el mismo botón «← Volver».
+let debajo = {}, sinAnimar = false;
+const GESTO_EN = ['ficha', 'buscar', 'objetivos', 'perfil', 'alumno']; // no en el editor ni en la sesión: no se pierde nada sin querer
+function fotoAnterior() {
+  const nueva = vistaActual(), vieja = vistaAnt, scr = $('scr');
+  if (!nueva.startsWith('hoja:')) { debajo = {}; return; }
+  if (!vieja || vieja === nueva || vieja === 'onb') return;
+  if (debajo[vieja] && debajo[vieja].key === nueva) return; // estamos volviendo: la foto de debajo sigue valiendo
+  debajo[nueva] = { key: vieja, html: scr.innerHTML, top: scr.scrollTop, pb: scr.style.paddingBottom };
+  return true; // pantalla nueva: empieza arriba
+}
+const gestoPermitido = () => !st.onb && GESTO_EN.includes(st.sheet) && !st.panel && !st.logro && !st.confirm && !st.celeb && !!$('scr').querySelector('.back[data-close]');
+function volverAtras(conGesto) {
+  const b = $('scr').querySelector('.back[data-close]'); if (!b) return false;
+  const foto = debajo[vistaActual()];
+  if (conGesto) sinAnimar = true;
+  b.click();
+  if (conGesto && foto && foto.key === vistaActual()) $('scr').scrollTop = foto.top;
+  return true;
+}
+(function gestoVolver() {
+  const BORDE = 24, app = $('app');
+  let g = null;
+  const W = () => app.clientWidth;
+  function prepara() {
+    const scr = $('scr'), foto = debajo[vistaActual()];
+    const d = document.createElement('div');
+    d.className = 'debajo'; d.setAttribute('aria-hidden', 'true'); d.inert = true;
+    d.style.cssText = `top:${scr.offsetTop}px;height:${scr.offsetHeight}px`;
+    d.innerHTML = `<div class="scr"${foto && foto.pb ? ` style="padding-bottom:${foto.pb}"` : ''}>${foto ? foto.html : ''}</div><i class="sombra"></i>`;
+    d.style.visibility = 'hidden'; // se prepara al tocar el borde (lo costoso), antes de que nada se mueva
+    scr.before(d); if (foto) d.firstChild.scrollTop = foto.top;
+    return d;
+  }
+  function pinta(dx) {
+    const p = Math.min(1, Math.max(0, dx / W()));
+    $('scr').style.transform = `translateX(${Math.max(0, dx)}px)`;
+    g.d.style.transform = `translateX(${(-30 + 30 * p).toFixed(2)}%)`;
+    g.d.lastChild.style.opacity = (0.5 * (1 - p)).toFixed(3);
+    if (p >= 0.5 !== g.pasado) { g.pasado = p >= 0.5; if (g.pasado) vibrar('ajuste'); }
+  }
+  function acaba(volver) {
+    const scr = $('scr'), d = g.d; g = null;
+    const T = 'transform .28s cubic-bezier(.2,.8,.2,1)';
+    scr.style.transition = T; d.style.transition = T; d.lastChild.style.transition = 'opacity .28s';
+    requestAnimationFrame(() => {
+      scr.style.transform = volver ? `translateX(${W()}px)` : 'translateX(0)';
+      d.style.transform = volver ? 'translateX(0)' : 'translateX(-30%)';
+      d.lastChild.style.opacity = volver ? '0' : '0.5';
+    });
+    setTimeout(() => {
+      if (volver) volverAtras(true);
+      scr.style.transition = scr.style.transform = ''; scr.classList.remove('arrastra'); d.remove();
+    }, 290);
+  }
+  app.addEventListener('touchstart', e => {
+    if (g || e.touches.length !== 1 || !gestoPermitido()) return;
+    const t = e.touches[0], x = t.clientX - app.getBoundingClientRect().left;
+    if (x > BORDE) return;
+    g = { x0: t.clientX, y0: t.clientY, activo: false, pasado: false, mov: [[t.clientX, e.timeStamp]], d: prepara() };
+  }, { passive: true });
+  app.addEventListener('touchmove', e => {
+    if (!g) return;
+    const t = e.touches[0], dx = t.clientX - g.x0, dy = t.clientY - g.y0;
+    if (!g.activo) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { g.d.remove(); g = null; return; } // es scroll vertical
+      if (dx < 8 || dx < Math.abs(dy)) return;
+      g.activo = true; g.d.style.visibility = ''; $('scr').classList.add('arrastra');
+    }
+    e.preventDefault();
+    g.mov.push([t.clientX, e.timeStamp]); if (g.mov.length > 6) g.mov.shift();
+    g.dx = dx; pinta(dx);
+  }, { passive: false });
+  const fin = e => {
+    if (!g) return;
+    if (!g.activo) { g.d.remove(); g = null; return; }
+    const m = g.mov, v = m.length > 1 ? (m[m.length - 1][0] - m[0][0]) / Math.max(1, m[m.length - 1][1] - m[0][1]) : 0; // px/ms
+    acaba(e.type === 'touchend' && (g.dx > W() * 0.5 || (v > 0.45 && g.dx > 40)));
+  };
+  app.addEventListener('touchend', fin); app.addEventListener('touchcancel', fin);
+})();
+// «Atrás» del sistema (Android, y el gesto de Safari en el navegador): una entrada de historial mientras hay algo abierto
+let enHistorial = false, ignoraPop = false;
+try { if (history.state && history.state.vynt) history.replaceState(null, ''); } catch { }
+function historialSync() {
+  const quiero = !!(st.sheet || st.panel || st.logro) && !st.onb;
+  try {
+    if (quiero && !enHistorial) { history.pushState({ vynt: 1 }, ''); enHistorial = true; }
+    else if (!quiero && enHistorial) { enHistorial = false; ignoraPop = true; history.back(); }
+  } catch { }
+}
+addEventListener('popstate', () => {
+  if (ignoraPop) { ignoraPop = false; return; }
+  enHistorial = false;
+  const q = s => document.querySelector(s);
+  if (st.confirm || st.celeb) { historialSync(); return; }
+  if (st.panel && q('[data-cerrarpanel]')) { q('[data-cerrarpanel]').click(); }
+  else if (st.logro && q('[data-cerrarlogro]')) { q('[data-cerrarlogro]').click(); }
+  else if (st.sheet && !(GESTO_EN.includes(st.sheet) && volverAtras(false))) { toast('Usa «Cancelar» o «Guardar» para salir'); }
+  historialSync();
+});
+
 function swipeCerrar(h) {
   let y0 = null;
   h.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, { passive: true });
