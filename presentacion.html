@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070908">
+<title>VYNT · Entrena, sube de rango y compite</title>
+<meta name="description" content="La app de fuerza con criterio de Ciencias del Deporte: rangos por músculo ajustados a ti, volumen semanal, amigos y modo entrenador.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="VYNT · Entrena, sube de rango y compite">
+<meta property="og:description" content="Rangos por músculo ajustados a tu sexo, peso y edad, volumen semanal con referencias científicas, ranking con amigos y modo entrenador.">
+<meta property="og:url" content="https://vynt-fit.vercel.app/presentacion">
+<meta property="og:image" content="https://vynt-fit.vercel.app/img/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<script>document.documentElement.classList.add('js')</script>
+<link rel="icon" href="icono.svg?v=3" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icono-180.png?v=3">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070908;--s1:#0E1210;--s2:#141A16;--ln:#25302A;--ln2:#34423A;--ink:#ECF3E8;--mut:#9AA79F;--lima:#3DBB2E;--lima2:#62D650;--onl:#051204;--oro:#F2C230}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+main{overflow-x:clip}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Barlow",system-ui,sans-serif;
+ background-image:linear-gradient(rgba(61,187,46,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(61,187,46,.05) 1px,transparent 1px);background-size:32px 32px}
+a{color:inherit}
+.w{max-width:1120px;margin:0 auto;padding:0 22px}
+.cond{font-family:"Barlow Condensed",system-ui,sans-serif;font-weight:700}
+.cut{clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.eyebrow{font:700 13px "Barlow Condensed",sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--lima)}
+.mut{color:var(--mut)}
+/* cabecera */
+header{position:sticky;top:0;z-index:5;background:rgba(7,9,8,.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--ln)}
+header .w{display:flex;align-items:center;gap:18px;min-height:64px}
+.logo{display:flex;align-items:center;gap:10px;min-height:44px;text-decoration:none;font:700 22px/1 "Barlow Condensed",sans-serif;letter-spacing:.3em}
+.logo img{width:34px;height:34px}
+nav{margin-left:auto;display:flex;gap:4px}
+nav a{text-decoration:none;font:600 14px "Barlow Condensed",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);padding:12px 10px;min-height:44px;display:flex;align-items:center}
+nav a:hover,nav a:focus-visible{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:0 22px;text-decoration:none;font:700 16px "Barlow",sans-serif;letter-spacing:.04em;border:1px solid var(--ln2);background:var(--s1)}
+.btn.pri{background:var(--lima);color:var(--onl);border-color:var(--lima)}
+.btn.pri:hover{background:var(--lima2)}
+.btn:focus-visible,nav a:focus-visible,.logo:focus-visible{outline:2px solid var(--lima);outline-offset:3px}
+header .btn{min-height:44px;padding:0 16px;font-size:14px}
+/* portada */
+.hero{padding:64px 0 40px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:center}
+h1{font:700 clamp(52px,8.4vw,96px)/.9 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:14px 0 20px;letter-spacing:.005em}
+h1 span{color:var(--lima)}
+.hero p.lead{font-size:19px;color:var(--mut);max-width:30em;margin:0 0 28px}
+.hero p.lead b{color:var(--ink);font-weight:600}
+.cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.nota{font-size:14px;color:var(--mut);margin-top:16px}
+.moviles{position:relative;height:600px}
+.movil{position:absolute;width:250px;border:7px solid #1C2420;border-radius:30px;overflow:hidden;background:#000;box-shadow:0 30px 60px rgba(0,0,0,.55),0 0 0 1px #2A352E}
+.movil img{display:block;width:100%;height:auto}
+.m1{left:50%;top:0;transform:translateX(-50%);z-index:2;width:270px}
+.m2{left:0;top:70px;transform:rotate(-7deg);opacity:.92}
+.m3{right:0;top:70px;transform:rotate(7deg);opacity:.92}
+.brillo{position:absolute;inset:16% 18%;background:radial-gradient(closest-side,rgba(61,187,46,.28),transparent);filter:blur(30px)}
+.hero .moviles .movil{animation:sube .8s cubic-bezier(.2,.8,.2,1) both}
+.m2{animation-delay:.12s!important}.m3{animation-delay:.2s!important}
+@keyframes sube{from{opacity:0;translate:0 30px}}
+/* cifras */
+.cifras{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0 70px}
+.cifra{background:var(--s1);border-left:3px solid var(--lima);padding:18px 18px 16px}
+.cifra b{display:block;font:700 44px/1 "Barlow Condensed",sans-serif}
+.cifra span{color:var(--mut);font-size:15px}
+/* secciones */
+section{padding:30px 0 60px;scroll-margin-top:70px}
+h2{font:700 clamp(36px,5vw,54px)/.95 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:10px 0 14px}
+h2 span{color:var(--lima)}
+.intro{color:var(--mut);max-width:40em;margin:0 0 30px}
+.tarjetas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tarjeta{background:var(--s1);border:1px solid var(--ln);padding:24px 22px 22px;position:relative}
+.tarjeta .num{font:700 15px "Barlow Condensed",sans-serif;letter-spacing:.2em;color:var(--lima)}
+.tarjeta h3{font:700 26px/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:10px 0 8px}
+.tarjeta p{margin:0;color:var(--mut);font-size:16px}
+.tarjeta svg{width:42px;height:42px;display:block;margin-bottom:6px}
+.dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:center}
+.lista{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.lista li{background:var(--s1);padding:14px 16px 14px 18px;border-left:3px solid var(--ln2)}
+.lista li b{display:block;font-weight:600}
+.lista li span{color:var(--mut);font-size:15px}
+.formula{background:var(--s2);border:1px solid var(--ln);padding:22px;font:600 18px/1.5 "Barlow",sans-serif}
+.formula .eq{font:700 30px/1.2 "Barlow Condensed",sans-serif;color:var(--lima);margin:6px 0 10px}
+.formula small{display:block;color:var(--mut);font-weight:400;font-size:14px;margin-top:10px}
+.final{text-align:center;padding:70px 0 80px;border-top:1px solid var(--ln)}
+.final h2{margin-bottom:20px}
+.final img{width:92px;height:92px;margin-bottom:6px}
+footer{border-top:1px solid var(--ln);padding:24px 0 calc(24px + env(safe-area-inset-bottom,0px));color:var(--mut);font-size:14px}
+footer .w{display:flex;flex-wrap:wrap;gap:10px 24px;justify-content:space-between}
+footer a{color:var(--mut)}
+.js .aparece{opacity:0;translate:0 24px;transition:opacity .6s,translate .6s cubic-bezier(.2,.8,.2,1)}
+.js .aparece.ya{opacity:1;translate:0 0}
+@media (max-width:900px){
+ .hero{grid-template-columns:1fr;padding-top:40px;gap:20px}
+ .moviles{height:470px;max-width:520px;width:100%;margin:0 auto}
+ .movil{width:190px;border-radius:24px;border-width:6px}.m1{width:210px}.m2,.m3{top:56px}
+ .tarjetas{grid-template-columns:1fr}
+ .dos{grid-template-columns:1fr;gap:24px}
+ .ent-tarjetas{order:2}
+ .cifras{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:560px){
+ nav{display:none}
+ header .btn{margin-left:auto}
+ .moviles{height:400px}.movil{width:150px}.m1{width:178px}.m2{left:-6px}.m3{right:-6px}
+ .cifra b{font-size:38px}
+}
+</style></head>
+<body>
+<header><div class="w">
+ <a class="logo" href="#arriba" aria-label="VYNT, inicio de la página"><img src="icono.svg?v=3" alt="">VYNT</a>
+ <nav aria-label="Secciones"><a href="#funciones">Funciones</a><a href="#ciencia">Ciencia</a><a href="#entrenadores">Entrenadores</a></nav>
+ <a class="btn pri cut" href="/">Abrir la app</a>
+</div></header>
+
+<main id="arriba">
+<div class="w">
+ <div class="hero">
+  <div>
+   <div class="eyebrow">App de entrenamiento de fuerza</div>
+   <h1>Entrena,<br>sube de rango<br><span>y compite.</span></h1>
+   <p class="lead">La app de fuerza con criterio de <b>Ciencias del Deporte</b>: rangos por músculo ajustados a ti, volumen semanal con referencias científicas, ranking con tus amigos y modo entrenador.</p>
+   <div class="cta"><a class="btn pri cut" href="/">ABRIR LA APP <span aria-hidden="true">→</span></a><a class="btn cut" href="#funciones">Ver funciones</a></div>
+   <p class="nota">Gratis, desde el navegador. En el móvil puedes añadirla a la pantalla de inicio y funciona sin conexión.</p>
+  </div>
+  <div class="moviles" aria-label="Capturas de la app">
+   <div class="brillo"></div>
+   <div class="movil m2"><img src="img/app-rangos.jpg" alt="Mapa de rangos: cada músculo coloreado según su nivel" width="560" height="1212"></div>
+   <div class="movil m3"><img src="img/app-live.jpg" alt="Sesión en curso con series, kilos y temporizador de descanso" width="560" height="1212"></div>
+   <div class="movil m1"><img src="img/app-inicio.jpg" alt="Pantalla de inicio con el resumen de la semana y el mapa muscular" width="560" height="1212"></div>
+  </div>
+ </div>
+
+ <div class="cifras aparece">
+  <div class="cifra"><b>186</b><span>ejercicios ilustrados</span></div>
+  <div class="cifra"><b>21</b><span>músculos con su propio rango</span></div>
+  <div class="cifra"><b>7</b><span>rangos, de Principiante a VYNT</span></div>
+  <div class="cifra"><b>0&nbsp;€</b><span>y funciona sin conexión</span></div>
+ </div>
+
+ <section id="funciones">
+  <div class="eyebrow">Funciones</div>
+  <h2>Todo tu entreno, <span>en un mapa</span></h2>
+  <p class="intro">Registras tus series y VYNT convierte cada marca en un nivel por músculo, para que veas de un vistazo qué tienes fuerte y qué se te queda atrás.</p>
+  <div class="tarjetas">
+   <article class="tarjeta cut aparece"><svg viewBox="0 0 42 42" aria-hidden="true"><polygon points="21,3 37,12 37,30 21,39 5,30 5,12" fill="#1F7D1A" stroke="#3DBB2E" stroke-width="2"/><path d="M14 16 L21 28 L28 16" fill="none" stroke="#ECF3E8" stroke-width="3" stroke-linejoin="miter"/></svg><div class="num">01</div><h3>Rangos por músculo</h3><p>7 niveles ajustados a tu sexo, peso corporal y edad. Subes de rango con tus mejores marcas, con insignia incluida.</p></article>
+   <article class="tarjeta cut aparece"><svg viewBox="0 0 42 42" aria-hidden="true"><rect x="5" y="22" width="7" height="15" fill="#1F7D1A"/><rect x="17.5" y="14" width="7" height="23" fill="#3DBB2E"/><rect x="30" y="6" width="7" height="31" fill="#62D650"/></svg><div class="num">02</div><h3>Sesiones y progreso</h3><p>Rutinas listas o tuyas, peso sugerido según tu 1RM, temporizador de descanso, calendario, gráficas y récords.</p></article>
+   <article class="tarjeta cut aparece"><svg viewBox="0 0 42 42" aria-hidden="true"><polygon points="8,8 24,8 30,14 30,24 8,24" fill="#1F7D1A"/><polygon points="14,18 34,18 34,34 28,34 22,38 22,34 14,34" fill="#3DBB2E"/></svg><div class="num">03</div><h3>Compite con amigos</h3><p>Actividad de tus amigos, "me gusta" y comentarios, ranking por volumen o por nivel, y tus entrenos para compartir en stories.</p></article>
+  </div>
+ </section>
+
+ <section id="ciencia">
+  <div class="dos">
+   <div>
+    <div class="eyebrow">Ciencia</div>
+    <h2>Cada consejo, <span>con su fuente</span></h2>
+    <p class="intro">VYNT está hecha desde Ciencias de la Actividad Física y del Deporte. Las cifras que ves no son inventadas: cada pantalla tiene un "¿Por qué?" que explica de dónde salen.</p>
+    <ul class="lista">
+     <li><b>Objetivos de entrenamiento</b><span>Repeticiones, % del 1RM, series, descanso y RPE para fuerza, hipertrofia, resistencia, potencia y salud.</span></li>
+     <li><b>Volumen semanal por músculo</b><span>Series efectivas de cada músculo en los últimos 7 días, comparadas con la referencia de tu objetivo.</span></li>
+     <li><b>Comparación justa</b><span>Escalado alométrico por peso corporal y coeficiente de edad, para comparar a gente distinta.</span></li>
+    </ul>
+   </div>
+   <div class="formula cut aparece">
+    <div class="eyebrow">Fuerza máxima estimada</div>
+    <div class="eq">1RM = peso × (1 + reps / 30)</div>
+    Fórmula de Epley, usada solo hasta 10 repeticiones: con más, el error crece y la app no la extrapola.
+    <small>Con ejercicios con el propio cuerpo (dominadas, fondos, flexiones…) el volumen cuenta también la parte de tu peso que mueves.</small>
+   </div>
+  </div>
+ </section>
+
+ <section id="entrenadores">
+  <div class="dos">
+   <div class="ent-tarjetas">
+    <div class="tarjetas" style="grid-template-columns:1fr">
+     <div class="tarjeta cut aparece"><div class="num">ALUMNOS</div><h3>Su mapa y su progreso</h3><p>Con su permiso, ves sus sesiones, sus rangos y su evolución.</p></div>
+     <div class="tarjeta cut aparece"><div class="num">RUTINAS</div><h3>Asígnales plantillas</h3><p>Les aparecen en su app, listas para empezar.</p></div>
+     <div class="tarjeta cut aparece"><div class="num">COMENTARIOS</div><h3>Corrige cada sesión</h3><p>Deja comentarios en sus entrenos para corregir y motivar.</p></div>
+    </div>
+   </div>
+   <div>
+    <div class="eyebrow">Entrenadores</div>
+    <h2>Modo <span>entrenador</span></h2>
+    <p class="intro">La misma app sirve para quien entrena y para quien dirige. Un entrenador puede llevar a sus alumnos sin hojas de cálculo: ve cómo entrenan, les asigna rutinas y les comenta las sesiones.</p>
+    <a class="btn pri cut" href="/">Probar VYNT</a>
+   </div>
+  </div>
+ </section>
+</div>
+
+<div class="final">
+ <div class="w">
+  <img src="icono.svg?v=3" alt="">
+  <h2>¿Empezamos?</h2>
+  <a class="btn pri cut" href="/">ABRIR LA APP <span aria-hidden="true">→</span></a>
+ </div>
+</div>
+</main>
+
+<footer><div class="w">
+ <span>VYNT · Proyecto de Ciencias de la Actividad Física y del Deporte · 2026</span>
+ <a href="privacidad">Política de privacidad</a>
+</div></footer>
+
+<script>
+// aparece al hacer scroll (sin JS o sin IntersectionObserver se ve todo igual)
+(() => {
+  const els = document.querySelectorAll('.aparece');
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) { els.forEach(e => e.classList.add('ya')); return; }
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('ya'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  els.forEach(e => io.observe(e));
+})();
+</script>
+</body></html>
