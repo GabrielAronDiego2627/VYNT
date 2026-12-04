@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { FORMAS } from './formas.js?v=37';
+import { FORMAS } from './formas.js?v=38';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -1893,7 +1893,12 @@ function startRest(n, sec) {
   }, 500);
   render();
 }
-function toast(t) { document.querySelectorAll('.toast').forEach(x => x.remove()); $('app').insertAdjacentHTML('beforeend', `<div class="toast" role="status">${esc(t)}</div>`); setTimeout(() => document.querySelectorAll('.toast').forEach(x => x.remove()), 2800); }
+let toastT = null, deshacerFn = null;
+function toast(t, deshacer) {
+  document.querySelectorAll('.toast').forEach(x => x.remove()); clearTimeout(toastT); deshacerFn = deshacer || null;
+  $('app').insertAdjacentHTML('beforeend', `<div class="toast${deshacer ? ' conundo' : ''}" role="status"><span>${esc(t)}</span>${deshacer ? '<button class="undo" type="button" data-deshacer>Deshacer</button>' : ''}</div>`);
+  toastT = setTimeout(() => { document.querySelectorAll('.toast').forEach(x => x.remove()); deshacerFn = null; }, deshacer ? 5000 : 2800);
+}
 
 /* eventos */
 document.addEventListener('click', async ev => {
@@ -2021,8 +2026,9 @@ document.addEventListener('click', async ev => {
   if (d.libre !== undefined) { st.panel = { tipo: 'empezar', p: null, o: objDe().id }; render(); return; }
   if (d.tipo) { const [i, j] = ij(d.tipo); const s = st.live.items[i].sets[j]; s.tipo = s.tipo === 'C' ? 'E' : 'C'; render(); return; }
   if (d.addset !== undefined) { const it = st.live.items[+d.addset]; const l = it.sets[it.sets.length - 1] || { w: 0, r: 10 }; it.sets.push({ w: l.w, r: l.r, tipo: 'E', rpe: '', done: false }); render(); return; }
-  if (d.delset) { const [i, j] = ij(d.delset); st.live.items[i].sets.splice(j, 1); render(); return; }
-  if (d.rmit !== undefined) { st.live.items.splice(+d.rmit, 1); render(); return; }
+  if (d.deshacer !== undefined) { const f = deshacerFn; deshacerFn = null; document.querySelectorAll('.toast').forEach(x => x.remove()); if (f) { f(); render(); } return; }
+  if (d.delset) { const [i, j] = ij(d.delset), it = st.live.items[i], [s0] = it.sets.splice(j, 1); render(); toast(`Serie ${j + 1} quitada`, () => { if (st.live && st.live.items.includes(it)) it.sets.splice(j, 0, s0); }); return; }
+  if (d.rmit !== undefined) { const k = +d.rmit, L = st.live, [it] = L.items.splice(k, 1); render(); toast(`${it.n} quitado de la sesión`, () => { if (st.live === L) L.items.splice(k, 0, it); }); return; }
   if (d.done) {
     const [i, j] = ij(d.done); const it = st.live.items[i], s = it.sets[j]; s.done = !s.done;
     if (s.done) { st.sello = d.done; const v = e1(+s.w, +s.r); if (s.tipo === 'E' && s.w > 0 && v > it.best) { it.best = v; vibrar('record'); toast(`📈 Nuevo récord en ${it.n}: ${kg(v)}`); } else vibrar('serie'); startRest(it.n, it.d); return; }
