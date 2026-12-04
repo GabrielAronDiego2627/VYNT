@@ -4,9 +4,9 @@
 <meta name="theme-color" content="#070908">
 <meta name="description" content="VYNT: registra tus entrenamientos, sube de rango en cada músculo y compite con tus amigos.">
 <title>VYNT</title>
-<link rel="icon" href="icono.svg?v=2" type="image/svg+xml">
-<link rel="manifest" href="manifest.json?v=2">
-<link rel="apple-touch-icon" href="icono-192.png?v=2">
+<link rel="icon" href="icono.svg?v=3" type="image/svg+xml">
+<link rel="manifest" href="manifest.json?v=3">
+<link rel="apple-touch-icon" href="icono-180.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -272,12 +272,17 @@ textarea.txt{display:block;width:100%;box-sizing:border-box;font:inherit;font-si
 .chartinfo{display:flex;align-items:baseline;gap:8px;min-height:24px;margin-bottom:2px}.chartinfo b{font:700 22px/1 "Barlow Condensed",sans-serif}.chartinfo span{font-size:12px;color:var(--mut)}
 .chartpt{cursor:pointer;outline:none}.chartpt polygon{fill:#1F7D1A;transition:fill .15s}.chartpt polygon.rec{fill:#62D650}.chartpt.on polygon{fill:#ECF3E8}.chartpt:focus-visible polygon{stroke:#ECF3E8;stroke-width:2}
 .chartley{display:flex;gap:14px;font-size:12px;color:var(--mut);margin-top:4px}.hexley{display:inline-block;width:10px;height:10px;margin-right:5px;background:#62D650;clip-path:polygon(50% 0,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%)}
+/* arranque: la insignia se monta faceta a faceta */
+.load .sv{width:clamp(112px,34vw,150px);height:auto;overflow:visible;transform-origin:50% 52%;will-change:transform}
+.load .marca2{font:700 26px/1 "Barlow Condensed",sans-serif;letter-spacing:.38em;margin-right:-.38em;color:var(--ink);animation:entra .5s .75s both;transition:opacity .3s}
+.load.recoge .marca2{opacity:0}
+.load .faceta,.load .galon-in{animation-duration:.55s}
 </style></head>
 <body>
 <div class="phone" id="app">
-  <div class="load" id="boot" role="status" aria-label="Cargando VYNT"><div class="marca" aria-hidden="true"><span class="sv">V</span><span class="sl">Y</span><span class="sl">N</span><span class="sl">T</span></div><i class="linea"></i></div>
+  <div class="load" id="boot" role="status" aria-label="Cargando VYNT"><svg class="sv" viewBox="0 0 100 100" aria-hidden="true"><polygon points="12.0,46.0 1.0,38.0 6.0,62.0" fill="#287a1e" stroke="#070908" stroke-width="0.8" class="faceta" style="--tx:-60px;--ty:60px;--r:-180deg;animation-delay:0ms"/><polygon points="88.0,46.0 99.0,38.0 94.0,62.0" fill="#287a1e" stroke="#070908" stroke-width="0.8" class="faceta" style="--tx:113px;--ty:-131px;--r:-83deg;animation-delay:30ms"/><polygon points="30.0,16.0 36.0,2.0 42.0,16.0" fill="#6ecc62" stroke="#070908" stroke-width="0.8" class="faceta" style="--tx:-86px;--ty:-122px;--r:14deg;animation-delay:60ms"/><polygon points="44.0,16.0 50.0,-2.0 56.0,16.0" fill="#6ecc62" stroke="#070908" stroke-width="0.8" class="faceta" style="--tx:139px;--ty:113px;--r:111deg;animation-delay:90ms"/><polygon points="58.0,16.0 64.0,2.0 70.0,16.0" fill="#6ecc62" stroke="#070908" stroke-width="0.8" class="faceta" style="--tx:-112px;--ty:-104px;--r:-152deg;animation-delay:120ms"/><polygon points="50.0,12.0 84.6,32.0 65.9,42.8 50.0,33.6" fill="#8ed886" stroke="#070908" stroke-width="0.8" class="faceta" style="--tx:85px;--ty:-95px;--r:-55deg;animation-delay:150ms"/><polygon points="84.6,32.0 84.6,72.0 65.9,61.2 65.9,42.8" fill="#5ac54d" stroke="#070908" stroke-width="0.8" class="faceta" style="--tx:-138px;--ty:86px;--r:42deg;animation-delay:180ms"/><polygon points="84.6,72.0 50.0,92.0 50.0,70.4 65.9,61.2" fill="#2e8c22" stroke="#070908" stroke-width="0.8" class="faceta" style="--tx:111px;--ty:-77px;--r:139deg;animation-delay:210ms"/><polygon points="50.0,92.0 15.4,72.0 34.1,61.2 50.0,70.4" fill="#226719" stroke="#070908" stroke-width="0.8" class="faceta" style="--tx:-84px;--ty:-68px;--r:-124deg;animation-delay:240ms"/><polygon points="15.4,72.0 15.4,32.0 34.1,42.8 34.1,61.2" fill="#319625" stroke="#070908" stroke-width="0.8" class="faceta" style="--tx:137px;--ty:139px;--r:-27deg;animation-delay:270ms"/><polygon points="15.4,32.0 50.0,12.0 50.0,33.6 34.1,42.8" fill="#6ecc62" stroke="#070908" stroke-width="0.8" class="faceta" style="--tx:-110px;--ty:-130px;--r:70deg;animation-delay:300ms"/><polygon points="50.0,33.6 65.9,42.8 50.0,52.0" fill="#a8e0a1" stroke="#070908" stroke-width="0.8" class="faceta" style="--tx:83px;--ty:-121px;--r:167deg;animation-delay:330ms"/><polygon points="65.9,42.8 65.9,61.2 50.0,52.0" fill="#81d377" stroke="#070908" stroke-width="0.8" class="faceta" style="--tx:-136px;--ty:112px;--r:-96deg;animation-delay:360ms"/><polygon points="65.9,61.2 50.0,70.4 50.0,52.0" fill="#50c243" stroke="#070908" stroke-width="0.8" class="faceta" style="--tx:109px;--ty:-103px;--r:1deg;animation-delay:390ms"/><polygon points="50.0,70.4 34.1,61.2 50.0,52.0" fill="#37a829" stroke="#070908" stroke-width="0.8" class="faceta" style="--tx:-82px;--ty:-94px;--r:98deg;animation-delay:420ms"/><polygon points="34.1,61.2 34.1,42.8 50.0,52.0" fill="#64c958" stroke="#070908" stroke-width="0.8" class="faceta" style="--tx:135px;--ty:85px;--r:-165deg;animation-delay:450ms"/><polygon points="34.1,42.8 50.0,33.6 50.0,52.0" fill="#94da8c" stroke="#070908" stroke-width="0.8" class="faceta" style="--tx:-108px;--ty:-76px;--r:-68deg;animation-delay:480ms"/><g class="galon-in" style="animation-delay:697ms"><g transform="translate(32.6,34.6) scale(1.45)"><path d="M5,6 L12,19 L19,6" stroke="#070908" stroke-width="3.4" fill="none" stroke-linejoin="miter" stroke-linecap="square"/></g></g></svg><div class="marca2" aria-hidden="true">VYNT</div><i class="linea"></i></div>
   <div class="scr" id="scr" hidden></div>
   <nav class="tabs" id="tabs" aria-label="Secciones" hidden></nav>
 </div>
-<script type="module" src="app.js?v=41"></script>
+<script type="module" src="app.js?v=42"></script>
 </body></html>
