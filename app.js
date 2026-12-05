@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
-import { FORMAS } from './formas.js?v=47';
+import { FORMAS } from './formas.js?v=48';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -475,6 +475,15 @@ function vObjetivos() {
 }
 function vPanel() {
   const p = st.panel;
+  if (p.tipo === 'likes') { // quién ha dado «me gusta» a una sesión mía
+    const s = S.find(x => x.id === p.id), ids = s ? [...s.likes] : [], n = ids.length;
+    const gente = ids.map(id => UID[id] ? { n: id === YO ? 'Tú' : UID[id].n, c: UID[id].c, id } : { n: 'Alguien que ya no es tu amigo', c: 'var(--s3)', id: null })
+      .sort((a, b) => (a.id === YO) - (b.id === YO) || a.n.localeCompare(b.n, 'es'));
+    return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
+   <div class="eyebrow">${s ? esc(s.n) + ' · ' + esc(fdate(s.t)) : 'Sesión'}</div><h2 id="pt" style="margin:2px 0 10px">${n ? `Le gusta a ${n} ${n === 1 ? 'persona' : 'personas'}` : 'Aún no tiene «me gusta»'}</h2>
+   <div class="list">${gente.map(g => `${g.id && g.id !== YO ? `<button class="item" type="button" data-map="${g.id}">` : '<div class="item">'}<span class="av" style="background:${g.c}">${esc(g.n[0])}</span><span class="grow"><h3>${esc(g.n)}</h3></span><span aria-hidden="true" style="color:var(--lima);font-weight:700">▲</span>${g.id && g.id !== YO ? '<span class="chev" aria-hidden="true">›</span></button>' : '</div>'}`).join('')}</div>
+   <button class="btn full" type="button" data-cerrarpanel style="margin-top:12px">Cerrar</button></div>`;
+  }
   if (p.tipo === 'rpe') return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
    <h2 id="pt">RPE y RIR</h2><p class="small" style="margin:0 0 10px;line-height:1.5">El <b>RPE</b> (esfuerzo percibido) puntúa del 1 al 10 lo dura que ha sido una serie. En fuerza se lee con el <b>RIR</b>: las repeticiones que te quedaban en reserva antes del fallo.</p>
    <div class="list rpetabla">${[[10, '0', 'No podías hacer ni una más'], [9, '1', 'Te quedaba 1 repetición'], [8, '2', 'Te quedaban 2'], [7, '3', 'Te quedaban 3, la barra aún va rápida'], [6, '4 o más', 'Esfuerzo moderado, técnica cómoda']].map(([a, b, c]) => `<div class="item"><b class="rpev">${a}</b><span class="grow"><h3>RIR ${b}</h3><span class="small mut">${c}</span></span></div>`).join('')}</div>
@@ -1111,7 +1120,7 @@ function vRegistro() {
   ${wk.map((v, i) => `<div style="display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:4px"><span class="small" style="text-align:center">${(v / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })}t</span><div style="height:${Math.max(3, v / mx * 90)}%;background:${i === 5 ? 'var(--lima)' : 'var(--verde)'};clip-path:polygon(0 8px,100% 0,100% 100%,0 100%)"></div></div>`).join('')}</div>
   <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:4px">${wk.map((_, i) => `<span class="eyebrow" style="text-align:center">${i === 5 ? 'Esta' : '-' + (5 - i)}</span>`).join('')}</div></section>
   <section class="card"><h2>Progreso</h2><select class="sel" id="prog" aria-label="Ejercicio" style="width:100%;margin-bottom:8px">${done.map(n => `<option ${n === st.prog ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${chart(hist)}<p class="small mut" style="margin:6px 0 0">1RM estimado con la fórmula de Epley.</p></section>
-  <section class="card"><h2>Historial</h2><p class="small mut" style="margin:-4px 0 6px">Toca una sesión para verla o corregirla.</p><div class="list">${mias.slice(0, 30).map(s => `<div class="item${s.pend ? '' : ' abre'}"${s.pend ? '' : ` role="button" tabindex="0" data-verses="${s.id}" aria-label="Ver o corregir ${esc(s.n)} del ${esc(fdate(s.t))}"`}><span class="grow"><h3>${esc(s.n)}</h3><span class="small mut">${esc(fdate(s.t))} · ${esc(objDe(s.obj).n)} · ${s.dur} min · ${fmt(vol(s))} kg</span>${(() => { const cs = COM.filter(c => c.id_sesion === s.id); return cs.length ? cs.map(c => `<span class="small" style="display:block;margin-top:4px;border-left:2px solid var(--lima);padding-left:8px;white-space:pre-wrap"><b>${esc(c.autor)}:</b> ${esc(c.texto)}</span>`).join('') : ''; })()}</span>${s.pend ? '<span class="tag" style="color:var(--oro)">Por subir</span>' : `<span class="small mut">▲ ${s.likes.size}</span><span class="chev" aria-hidden="true">›</span>`}</div>`).join('')}</div></section>`;
+  <section class="card"><h2>Historial</h2><p class="small mut" style="margin:-4px 0 6px">Toca una sesión para verla o corregirla.</p><div class="list">${mias.slice(0, 30).map(s => `<div class="item${s.pend ? '' : ' abre'}"${s.pend ? '' : ` role="button" tabindex="0" data-verses="${s.id}" aria-label="Ver o corregir ${esc(s.n)} del ${esc(fdate(s.t))}"`}><span class="grow"><h3>${esc(s.n)}</h3><span class="small mut">${esc(fdate(s.t))} · ${esc(objDe(s.obj).n)} · ${s.dur} min · ${fmt(vol(s))} kg</span>${(() => { const cs = COM.filter(c => c.id_sesion === s.id); return cs.length ? cs.map(c => `<span class="small" style="display:block;margin-top:4px;border-left:2px solid var(--lima);padding-left:8px;white-space:pre-wrap"><b>${esc(c.autor)}:</b> ${esc(c.texto)}</span>`).join('') : ''; })()}</span>${s.pend ? '<span class="tag" style="color:var(--oro)">Por subir</span>' : `${s.likes.size ? `<button class="likers" type="button" data-quien="${s.id}" aria-label="Ver a quién le gusta: ${s.likes.size}">▲ ${s.likes.size}</button>` : '<span class="small mut">▲ 0</span>'}<span class="chev" aria-hidden="true">›</span>`}</div>`).join('')}</div></section>`;
 }
 
 /* AMIGOS */
@@ -2242,6 +2251,7 @@ document.addEventListener('click', async ev => {
   if (d.m && b.closest('.tap')) { if (st.tab === 'inicio' && !st.sheet) { st.musSem = st.musSem === d.m ? null : d.m; } else st.mus = st.mus === d.m ? null : d.m; render(); return; }
   if (d.mus !== undefined) { st.mus = null; render(); return; }
   if (d.ex) { st.prevSheet = st.sheet; st.sheet = 'ficha'; st.exn = d.ex; render(); $('scr').scrollTop = 0; return; }
+  if (d.quien) { st.panel = { tipo: 'likes', id: +d.quien }; render(); return; }
   if (d.verses) { abrirSesion(+d.verses); return; }
   if (d.edser) { ed.abierta = ed.abierta === d.edser ? null : d.edser; render(); return; }
   if (d.edaj) { const [i, j, sg] = d.edaj.split(':').map(Number), x = ed.items[i].sets[j]; x.w = Math.max(0, Math.round((x.w + sg * pasoPeso(ed.items[i].ex)) * 100) / 100); vibrar('ajuste'); render(); return; }
@@ -2306,7 +2316,7 @@ document.addEventListener('click', async ev => {
     else if (!had) { const nl = await guardarLogros(); if (nl.length) { toast(`🏅 Logro: ${nl.join(', ')}`); render(); } }
     return;
   }
-  if (d.map) { st.who = d.map; st.mus = null; go('rangos'); return; }
+  if (d.map) { st.panel = null; st.who = d.map; st.mus = null; go('rangos'); return; }
   if (d.feed) { st.feed = d.feed; render(); return; }
   if (d.rby) { st.rankBy = d.rby; render(); return; }
   if (d.pedir) { amistad('pedir', d.pedir); return; }
