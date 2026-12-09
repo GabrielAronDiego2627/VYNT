@@ -7,7 +7,7 @@
 <link rel="icon" href="icono.svg?v=3" type="image/svg+xml">
 <link rel="manifest" href="manifest.json?v=3">
 <link rel="apple-touch-icon" href="icono-180.png?v=3">
-<link rel="modulepreload" href="app.js?v=48"><link rel="modulepreload" href="formas.js?v=48">
+<link rel="modulepreload" href="app.js?v=49"><link rel="modulepreload" href="formas.js?v=49">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/auth-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/postgrest-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/realtime-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/storage-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/functions-js@2.120.0/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/phoenix@0.4.5/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/iceberg-js@0.8.1/+esm" crossorigin><link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/tslib@2.8.1/+esm" crossorigin>
 <link rel="preconnect" href="https://hwcttyychoedsvvuktqb.supabase.co" crossorigin><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -120,9 +120,11 @@ ol.pasos li{margin-bottom:4px}
 input.num{width:100%;min-height:44px;background:var(--s2);border:1px solid var(--ln2);text-align:center;font-weight:600;font-size:16px;border-radius:0}
 input.txt{width:100%;min-height:44px;background:var(--s2);border:1px solid var(--ln2);padding:0 12px;font-size:16px;border-radius:0}
 select.sel{min-height:44px;background:var(--s2);border:1px solid var(--ln2);padding:0 6px;font-size:15px;border-radius:0}
-.setrow{display:grid;grid-template-columns:16px 44px minmax(0,1.7fr) minmax(0,.8fr) 44px 28px;gap:5px;align-items:center;margin-bottom:6px}
-.ajuste{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;align-items:stretch;min-width:0}
-.ajuste .num{border-radius:0;min-width:0}
+.setrow{display:grid;grid-template-columns:16px 40px minmax(0,2fr) minmax(0,.75fr) 44px 28px;gap:5px;align-items:center;margin-bottom:6px}
+.ajuste{display:grid;grid-template-columns:28px minmax(0,1fr) 28px;align-items:stretch;min-width:0}
+.ajuste .num{border-radius:0;min-width:0;padding:0;font-variant-numeric:tabular-nums}
+input.num{-moz-appearance:textfield;appearance:textfield}
+input.num::-webkit-inner-spin-button,input.num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .aj{border:1px solid var(--ln2);background:var(--s2);color:var(--lima);font:700 22px/1 "Barlow Condensed",sans-serif;padding:0;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;min-height:44px}
 .aj:active{background:var(--verde2)}.aj:focus-visible{outline:2px solid var(--lima);outline-offset:-2px}
 .rpelin{grid-column:3 / span 2;display:flex;align-items:center;gap:6px;font:600 11px "Barlow Condensed",sans-serif;letter-spacing:.12em;color:var(--dim);margin-top:-1px}
@@ -295,6 +297,9 @@ button.av{width:44px;height:44px}
 .grid3>*{min-width:0;overflow-wrap:break-word;hyphens:auto}
 @media (max-width:340px){
  nav.tabs button{font-size:10px;letter-spacing:.03em}
+ .setrow{grid-template-columns:14px 34px minmax(0,2fr) minmax(0,.75fr) 40px 24px;gap:3px}
+ .ajuste{grid-template-columns:24px minmax(0,1fr) 24px}
+ .ajuste .num,.setrow input.num{font-size:15px}
  .top{flex-wrap:wrap;align-items:flex-start;row-gap:8px}
  .top .rank{white-space:normal}
  .grid3{gap:6px}
@@ -327,6 +332,25 @@ button.av{width:44px;height:44px}
 /* quién ha dado me gusta */
 .likers{min-height:44px;min-width:44px;padding:0 10px;background:var(--s2);border:1px solid var(--ln);color:var(--lima);font:700 14px "Barlow",sans-serif;cursor:pointer}
 .likers:hover,.likers:focus-visible{border-color:var(--lima)}
+/* test de RM */
+.rmbox{background:#123A10;padding:8px 10px;margin:2px 0 8px;font:400 13px/1.45 "Barlow",sans-serif;color:var(--ink)}
+.pctrm{margin-left:auto;color:var(--lima);font:600 12px "Barlow",sans-serif;white-space:nowrap}
+.rmval{font:700 22px/1 "Barlow Condensed",sans-serif;margin-left:8px}
+.rmgrande{font:700 40px/1 "Barlow Condensed",sans-serif}
+.rmres{border:1px solid var(--lima)}
+.card.aviso{border-left:3px solid var(--oro)}
+.tstrow{display:grid;grid-template-columns:48px minmax(0,1fr) 44px 44px;gap:8px;align-items:center;min-height:52px;border-bottom:1px solid var(--ln)}
+.tstrow:last-child{border-bottom:0}
+.tstrow>b{font:700 19px "Barlow Condensed",sans-serif;white-space:nowrap}
+.tstrow.hecha>b{color:var(--mut)}
+.tstrow.int{grid-template-columns:64px minmax(0,1fr) 44px 44px}
+.tstrow .chk[aria-pressed=true]{background:var(--lima);color:var(--onl);border-color:var(--lima)}
+.tstrow .chk.si{background:var(--lima);color:var(--onl);border-color:var(--lima)}
+.tstrow .chk.no{color:#FF8A8A}
+.tstrow .chk.no.si{background:var(--rojo);color:#fff;border-color:var(--rojo)}
+.tstrow .chk:disabled{opacity:1}
+.seg button{font-size:13px}
+@media (max-width:310px){.ajuste{grid-template-columns:minmax(0,1fr)}.ajuste .aj{display:none}}
 </style></head>
 <body>
 <div class="phone" id="app">
@@ -334,5 +358,5 @@ button.av{width:44px;height:44px}
   <div class="scr" id="scr" hidden></div>
   <nav class="tabs" id="tabs" aria-label="Secciones" hidden></nav>
 </div>
-<script type="module" src="app.js?v=48"></script>
+<script type="module" src="app.js?v=49"></script>
 </body></html>

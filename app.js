@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
-import { FORMAS } from './formas.js?v=48';
+import { FORMAS } from './formas.js?v=49';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -88,7 +88,7 @@ async function recargarPlantillas() {
   plantillas(plants, incl);
 }
 
-const SES_COLS = 'id_sesion,nombre,fecha,hora_inicio,duracion_min,id_usuario,id_plantilla,id_objetivo';
+const SES_COLS = 'id_sesion,nombre,fecha,hora_inicio,duracion_min,id_usuario,id_plantilla,id_objetivo,tipo';
 async function cargarUsuario() {
   let me = (ok(await sb.rpc('mi_perfil')) || [])[0];
   if (!me) { // por si la cuenta se creó antes del disparador
@@ -126,7 +126,7 @@ async function cargarUsuario() {
   const bySes = {}; series.sort((a, b) => a.id_serie - b.id_serie).forEach(x => (bySes[x.id_sesion] ||= []).push(x));
   const lk = {}; likes.forEach(l => (lk[l.id_sesion] ||= new Set()).add(l.id_usuario));
   S = ses.map(s => ({
-    id: s.id_sesion, u: s.id_usuario, n: s.nombre, pl: s.id_plantilla, obj: s.id_objetivo,
+    id: s.id_sesion, u: s.id_usuario, n: s.nombre, pl: s.id_plantilla, obj: s.id_objetivo, tipo: s.tipo || 'Entreno',
     t: new Date(`${s.fecha}T${s.hora_inicio || '12:00:00'}`).getTime(), dur: s.duracion_min || 0, bw: s.peso_corporal_kg != null ? +s.peso_corporal_kg : null,
     series: (bySes[s.id_sesion] || []).filter(x => EXID[x.id_ejercicio]).map(x => ({ id: x.id_serie, ex: EXID[x.id_ejercicio].n, w: +x.peso_kg, r: x.repeticiones, tipo: x.tipo === 'Calentamiento' ? 'C' : 'E', rpe: x.rpe })),
     likes: lk[s.id_sesion] || new Set()
@@ -461,8 +461,31 @@ const objDe = id => OBJID[id] || (YO && OBJID[lsGet('vynt_obj_' + YO)]) || OBJ.f
 const repsObj = o => Math.round((o.rmin + o.rmax) / 2);
 const r25 = v => Math.round(v / 2.5) * 2.5;
 const rir = rpe => 10 - rpe;
-function sugerido(n, o) { // peso propuesto a partir de tu 1RM estimado y el % del objetivo
-  const e = EX[n], m = marks(YO)[n]; if (!e || !m || !m.v || corporal(e)) return null;
+/* TEST DE RM: el último test de cada ejercicio es la referencia de sus pesos */
+const esTest = s => s.tipo === 'Test';
+function rmTest(n) { // { v: RM en kg, t: fecha del test } del último test con ese ejercicio
+  for (let k = S.length - 1; k >= 0; k--) {
+    const s = S[k]; if (s.u !== YO || !esTest(s)) continue;
+    const xs = s.series.filter(x => x.ex === n && x.tipo === 'E'); if (xs.length) return { v: Math.max(...xs.map(x => e1(x.w, x.r))), t: s.t };
+  }
+  return null;
+}
+const rirObj = o => Math.max(0, 10 - ((+o.rpemin || 8) + (+o.rpemax || 8)) / 2);
+const esPotencia = o => /potencia/i.test(o.n);
+// Peso de una serie desde el RM: Epley al revés con las repeticiones que se hacen + las que quedan en reserva (RPE del objetivo),
+// dentro del rango de % del objetivo. En potencia (velocidad, no cercanía al fallo) se usa el centro del rango.
+function pesoDesdeRM(n, rm, r, o) {
+  const rir = rirObj(o);
+  let pct = esPotencia(o) ? (o.pmin + o.pmax) / 2 : 100 / (1 + (r + rir) / 30);
+  pct = Math.min(o.pmax, Math.max(o.pmin, pct));
+  const paso = pasoPeso(n);
+  const w = Math.max(0, Math.round(rm * pct / 100 / paso) * paso);
+  return { w, pct: rm > 0 ? Math.round(w / rm * 100) : Math.round(pct), rir }; // % real del peso ya redondeado
+}
+function sugerido(n, o) { // peso propuesto a partir de tu 1RM (del test si lo hay; si no, estimado) y el % del objetivo
+  const e = EX[n]; if (!e || corporal(e)) return null;
+  const rt = rmTest(n); if (rt) { const p = pesoDesdeRM(n, rt.v, repsObj(o), o); return { w: p.w, pct: p.pct, test: true }; }
+  const m = marks(YO)[n]; if (!m || !m.v) return null;
   const pct = (o.pmin + o.pmax) / 2; return { w: Math.max(0, r25(m.v * pct / 100)), pct: Math.round(pct) };
 }
 const paramsObj = o => `<div class="grid3 params"><div class="stat"><b>${o.rmin}–${o.rmax}</b><span>repeticiones</span></div><div class="stat"><b>${o.pmin}–${o.pmax}<small> %</small></b><span>de tu 1RM</span></div><div class="stat"><b>${o.s}</b><span>series</span></div><div class="stat"><b>${o.desc >= 120 ? (o.desc / 60).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + '<small> min</small>' : o.desc + '<small> s</small>'}</b><span>descanso</span></div><div class="stat"><b>${o.rpemin}–${o.rpemax}</b><span>RPE · RIR ${rir(o.rpemax)}–${rir(o.rpemin)}</span></div>${o.smin ? `<div class="stat"><b>${o.smin}–${o.smax}</b><span>series/semana por músculo</span></div>` : ''}</div>`;
@@ -566,6 +589,17 @@ function vPanel() {
    <p class="small mut" style="margin:0 0 14px">Fuentes: Schoenfeld, Ogborn y Krieger (2017), J Sports Sci 35(11):1073-82 · Baz-Valle y col. (2022), J Hum Kinet 81:199-210 · Pelland y col. (2024), SportRxiv · ACSM (2009).</p>
    <button class="btn full" type="button" data-cerrarpanel>Entendido</button></div>`;
   }
+  if (p.tipo === 'porque' && p.que === 'rm') {
+    return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
+   <div class="eyebrow">La ciencia detrás</div><h2 id="pt" style="margin:2px 0 12px">El test de RM</h2>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">El <b>1RM</b> es el máximo peso que puedes levantar una vez con buena técnica. Es la referencia con la que se prescriben las cargas: cada objetivo trabaja en un rango de % del 1RM.</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px"><b>1RM directo.</b> Sigue la estructura del protocolo de la <b>NSCA</b>: calentamiento progresivo con menos repeticiones a medida que sube el peso, intentos de una repetición con 3–5 minutos de descanso y el máximo encontrado en 3–5 intentos, antes de que la fatiga falsee el resultado. VYNT empieza en el 95 % de tu máximo estimado y ajusta un 2,5 % en cada intento.</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px"><b>RM estimado.</b> Una serie de 3–10 repeticiones cerca del fallo y la fórmula de Epley. La NSCA lo recomienda para principiantes, por seguridad, y es fiable hasta unas 10 repeticiones.</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px"><b>El peso de cada serie</b> sale de dar la vuelta a Epley: peso = RM ÷ (1 + (repeticiones + repeticiones en reserva) / 30). Las repeticiones en reserva salen del RPE de tu objetivo (escala RIR) y el resultado se mantiene dentro del rango de % del objetivo. En potencia se usa el centro del rango, porque ahí manda la velocidad, no la cercanía al fallo.</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px">Un test más reciente que tu última sesión de ese ejercicio marca el peso; después, la doble progresión sigue a partir de ahí. Conviene repetirlo cada 6–8 semanas.</p>
+   <p class="small mut" style="margin:0 0 14px">Fuentes: Haff y Triplett (2016). Essentials of Strength Training and Conditioning, 4.ª ed. NSCA. · Reynolds, Gordon y Robergs (2006). J Strength Cond Res, 20(3), 584-592. · Zourdos y col. (2016). J Strength Cond Res, 30(1), 267-275. · ACSM (2009). Med Sci Sports Exerc, 41(3), 687-708.</p>
+   <button class="btn full" type="button" data-cerrarpanel>Entendido</button></div>`;
+  }
   if (p.tipo === 'porque' && (p.que === 'test' || p.que === 'frecuencia')) {
     const t = p.que === 'test';
     const cuerpo = t ? `<p class="small" style="line-height:1.55;margin:0 0 10px">Buscar tu máximo real (1RM) exige técnica muy consolidada, un calentamiento largo y alguien que te asista. Por eso la <b>NSCA</b> recomienda, en personas sin experiencia, <b>estimarlo a partir de una serie submáxima</b>.</p>
@@ -611,9 +645,10 @@ function vPanel() {
 function vEntrenar() {
   const hayEnt = DE_ENT.length || (VIN.length && miEntrenador());
   if (st.seg === 'ent' && !hayEnt) st.seg = 'vynt';
-  const ps = st.seg === 'vynt' ? VYNT_PL : st.seg === 'ent' ? DE_ENT : MINE;
+  const ps = st.seg === 'vynt' ? VYNT_PL : st.seg === 'ent' ? DE_ENT : st.seg === 'test' ? [] : MINE;
   return `<div class="top"><div><div class="eyebrow">Entrenar</div><h1>Elige rutina</h1></div><div class="row" style="gap:6px"><button class="btn sm" type="button" data-open="objetivos">Objetivos</button><button class="btn sm" type="button" data-open="buscar">Ejercicios</button></div></div>
-  <div class="seg" role="group" aria-label="Rutinas"><button type="button" data-seg="vynt" aria-pressed="${st.seg === 'vynt'}">Rutinas VYNT</button><button type="button" data-seg="mias" aria-pressed="${st.seg === 'mias'}">Mis plantillas</button>${hayEnt ? `<button type="button" data-seg="ent" aria-pressed="${st.seg === 'ent'}">De mi entrenador</button>` : ''}</div>
+  <div class="seg" role="group" aria-label="Rutinas"><button type="button" data-seg="vynt" aria-pressed="${st.seg === 'vynt'}">Rutinas VYNT</button><button type="button" data-seg="mias" aria-pressed="${st.seg === 'mias'}">Mis plantillas</button><button type="button" data-seg="test" aria-pressed="${st.seg === 'test'}">Test de RM</button>${hayEnt ? `<button type="button" data-seg="ent" aria-pressed="${st.seg === 'ent'}">De mi entrenador</button>` : ''}</div>
+  ${st.seg === 'test' ? vTestLista() : ''}
   ${st.seg === 'ent' && !ps.length ? vacio('rutinas', 'Sin rutinas asignadas', `${esc(miEntrenador()?.nombre || 'Tu entrenador')} aún no te ha asignado ninguna rutina.`, '', 'margin-bottom:12px') : ''}
   ${st.seg === 'mias' ? `<div class="grid2" style="margin-bottom:12px"><button class="btn" type="button" data-open="crear">+ Crear plantilla</button><button class="btn" type="button" data-libre>Sesión libre</button></div>${ps.length ? '' : vacio('rutinas', 'Aún no tienes plantillas', 'Crea una o haz una sesión libre: se guardará como plantilla al terminarla.', '', 'margin-bottom:12px')}` : ''}
   ${ps.map((p, i) => {
@@ -758,12 +793,14 @@ function seriesCalentamiento(e, w) { // series de aproximación sobre el peso de
 }
 function itemDe(n, s, r, d, o) {
   const mk = marks(YO);
-  const prev = [...S].reverse().find(x => x.u === YO && x.series.some(y => y.ex === n && y.tipo === 'E'));
+  const prev = [...S].reverse().find(x => x.u === YO && !esTest(x) && x.series.some(y => y.ex === n && y.tipo === 'E'));
   const ps = prev ? prev.series.filter(x => x.ex === n && x.tipo === 'E') : []; const last = ps[ps.length - 1];
-  const sg = o ? sugerido(n, o) : null, pr = o ? progresion(n, o, prev) : null;
+  const rt = EX[n] && !corporal(EX[n]) ? rmTest(n) : null, rmRef = rt && o ? pesoDesdeRM(n, rt.v, r, o) : null;
+  const testNuevo = !!rmRef && (!prev || rt.t >= prev.t); // un test más reciente que la última sesión manda sobre la progresión
+  const sg = o ? sugerido(n, o) : null, pr = o && !testNuevo ? progresion(n, o, prev) : null;
   const otroObj = prev && o && prev.obj && prev.obj !== o.id;
-  const w0 = ME.progresion_automatica && pr ? pr.w : last && !otroObj ? last.w : sg ? sg.w : last ? last.w : 0;
-  return { n, d, sets: Array.from({ length: s }, () => ({ w: w0, r, tipo: 'E', rpe: '', done: false })), prev: last ? `${kg(last.w)} × ${last.r}` : '—', best: mk[n] ? mk[n].v : 0, sug: sg, prog: pr, progAplicada: !!(ME.progresion_automatica && pr) };
+  const w0 = testNuevo ? rmRef.w : ME.progresion_automatica && pr ? pr.w : last && !otroObj ? last.w : sg ? sg.w : last ? last.w : 0;
+  return { n, d, sets: Array.from({ length: s }, () => ({ w: w0, r, tipo: 'E', rpe: '', done: false })), prev: last ? `${kg(last.w)} × ${last.r}` : '—', best: mk[n] ? mk[n].v : 0, sug: sg, prog: pr, progAplicada: !!(ME.progresion_automatica && pr), rm: rt, rmRef };
 }
 function primerosDeGrupo(items) { const vistos = new Set(), r = new Set(); items.forEach((it, i) => { const g = M2G[EX[it.n]?.p]; if (g && !vistos.has(g)) { vistos.add(g); r.add(i); } }); return r; }
 function anadirCalentamiento(it) { const w = (it.sets.find(x => x.tipo === 'E') || {}).w; const c = seriesCalentamiento(EX[it.n], +w); if (!c) return false; it.sets = [...c, ...it.sets]; it.cal = true; return true; }
@@ -788,7 +825,8 @@ function vLive() {
   ${L.items.length ? '' : '<div class="empty" style="margin-bottom:12px">Añade el primer ejercicio para empezar.</div>'}
   ${L.items.map((it, i) => `<section class="card cut"><div class="row between"><button class="back" type="button" data-ex="${esc(it.n)}" style="color:var(--ink);font-size:17px">${esc(it.n)} ›</button><button class="btn sm ghost" type="button" data-rmit="${i}" aria-label="Quitar ${esc(it.n)}">✕</button></div>
    <p class="small mut" style="margin:0 0 2px">Objetivo: ${o.rmin}–${o.rmax} reps · RPE ${o.rpemin}–${o.rpemax} · Descanso ${it.d}s</p>
-   <p class="small mut" style="margin:0 0 8px">${it.sug && !it.prog ? `Sugerido: <b style="color:var(--lima)">${kg(it.sug.w)}</b> (${it.sug.pct} % de tu 1RM) · ` : ''}Anterior: ${esc(it.prev)}${it.best ? ` · Récord ${kg(it.best)}` : ''}</p>
+   ${it.rm && it.rmRef ? `<div class="rmbox"><b>1RM ${kg(Math.round(it.rm.v * 10) / 10)}</b> · test del ${esc(fdate(it.rm.t))}<br>${esc(o.n)}${esPotencia(o) ? '' : ` a RPE ${(o.rpemin + o.rpemax) / 2} (${it.rmRef.rir} en reserva)`}: <b>${kg(it.rmRef.w)}</b> (${it.rmRef.pct} %). Rango del objetivo: ${kg(Math.round(it.rm.v * o.pmin / 100))}–${kg(Math.round(it.rm.v * o.pmax / 100))}.</div>` : ''}
+   <p class="small mut" style="margin:0 0 8px">${it.sug && !it.prog && !it.rm ? `Sugerido: <b style="color:var(--lima)">${kg(it.sug.w)}</b> (${it.sug.pct} % de tu 1RM) · ` : ''}Anterior: ${esc(it.prev)}${it.best ? ` · Récord ${kg(it.best)}` : ''}</p>
    ${ver && it.prog ? `<div class="sugbox ${it.prog.tipo}"><p>${it.prog.tipo === 'sube' ? '📈' : it.prog.tipo === 'baja' ? '↘' : '➡'} ${esc(it.prog.txt)}</p><div class="row">${it.prog.w !== +(it.sets.find(x => x.tipo === 'E') || {}).w && !it.progAplicada ? `<button class="btn sm pri" type="button" data-aplicaprog="${i}">Aplicar ${kg(it.prog.w)}</button>` : it.progAplicada ? '<span class="small" style="color:var(--lima)">✓ Aplicada</span>' : ''}<button class="ayuda" type="button" data-porque="progresion">¿Por qué?</button></div></div>` : ''}
    ${ver && pg.has(i) && !it.cal && seriesCalentamiento(EX[it.n], +(it.sets.find(x => x.tipo === 'E') || {}).w) ? `<div class="sugbox"><p>🔥 Primer ejercicio de ${esc(M2G[EX[it.n].p].toLowerCase())}: añade series de aproximación antes de las efectivas.</p><div class="row"><button class="btn sm" type="button" data-calent="${i}">+ Calentamiento</button><button class="ayuda" type="button" data-porque="calentamiento">¿Por qué?</button></div></div>` : ''}
    <div class="setrow sethead"><span>#</span><span>Tipo</span><span style="text-align:center">Kg <span class="mut" style="letter-spacing:0">(±${String(pasoPeso(it.n)).replace('.', ',')})</span></span><span>Reps</span><span></span><span></span></div>
@@ -798,7 +836,7 @@ function vLive() {
     <input class="num" type="number" inputmode="numeric" min="1" data-r="${i}:${j}" value="${s.r}" aria-label="Repeticiones serie ${j + 1}">
     <button class="chk" type="button" data-done="${i}:${j}" aria-pressed="${s.done}" aria-label="Serie ${j + 1} hecha">${s.done ? '<svg class="sello" viewBox="0 0 40 34" aria-hidden="true"><polygon points="0,0 32,0 40,8 40,34 8,34 0,26"/><path d="M10,17 L17,24 L30,10"/></svg>' : '✓'}</button>
     <button class="delset" type="button" data-delset="${i}:${j}" aria-label="Quitar serie ${j + 1}">✕</button>
-    <div class="rpelin"><span>RPE</span><select class="sel" data-rpe="${i}:${j}" aria-label="RPE serie ${j + 1}"><option value="">–</option>${[6, 7, 8, 9, 10].map(v => `<option ${String(s.rpe) === String(v) ? 'selected' : ''}>${v}</option>`).join('')}</select>${j === 0 ? '<button class="ayuda" type="button" data-ayuda="rpe" aria-label="Qué es el RPE">?</button>' : ''}</div></div>`).join('')}
+    <div class="rpelin"><span>RPE</span><select class="sel" data-rpe="${i}:${j}" aria-label="RPE serie ${j + 1}"><option value="">–</option>${[6, 7, 8, 9, 10].map(v => `<option ${String(s.rpe) === String(v) ? 'selected' : ''}>${v}</option>`).join('')}</select>${j === 0 ? '<button class="ayuda" type="button" data-ayuda="rpe" aria-label="Qué es el RPE">?</button>' : ''}${it.rm && s.tipo === 'E' ? `<span class="pctrm" data-pct="${i}:${j}">${pctRM(it, s.w)}</span>` : ''}</div></div>`).join('')}
    <button class="btn sm ghost" type="button" data-addset="${i}">+ Serie</button></section>`).join('')}
   <button class="btn full" type="button" data-open="pickLive" style="margin-bottom:10px">+ Añadir ejercicio</button>
   <p class="small mut">CAL = calentamiento: no cuenta para récords ni rangos. Las series sin marcar con ✓ no se guardan.</p>
@@ -984,6 +1022,118 @@ function vConfirm() {
   <button class="btn full" type="button" data-confirm="no">Seguir entrenando</button><button class="btn pri full" type="button" data-confirm="si" style="background:var(--rojo);border-color:var(--rojo)">Descartar</button></div>`;
 }
 
+/* TEST DE RM (pestaña de Entrenar): 1RM directo (protocolo NSCA) o estimado con Epley (3–10 repeticiones) */
+let tst = null;
+const CAL_TEST = [[0.4, 8, 60], [0.6, 5, 120], [0.8, 3, 180], [0.9, 1, 180]]; // % del RM esperado, repeticiones, descanso (s)
+const ejerciciosTest = () => Object.keys(EX).filter(n => !corporal(EX[n])).sort((a, b) => a.localeCompare(b, 'es'));
+function vTestLista() {
+  const hechos = [...new Set(S.filter(s => s.u === YO && esTest(s)).flatMap(s => s.series.filter(x => x.tipo === 'E').map(x => x.ex)))]
+    .map(n => [n, rmTest(n)]).filter(x => x[1]).sort((a, b) => b[1].t - a[1].t);
+  const viejo = t => Date.now() - t > 56 * 864e5;
+  return `<section class="card cut"><h2>Mide tu RM</h2><p class="small mut" style="margin:0 0 10px">Haz un test y VYNT calculará el peso de cada serie a partir de él.</p>
+   <button class="btn pri full" type="button" data-nuevotest>Hacer un test</button></section>
+  <section class="card"><div class="row between"><h2 style="margin:0">Tus RM</h2><button class="ayuda" type="button" data-porque="rm">¿Por qué?</button></div>
+   ${hechos.length ? `<div class="list">${hechos.map(([n, r]) => `<button class="item" type="button" data-nuevotest="${esc(n)}" aria-label="Repetir el test de ${esc(n)}"><span class="grow"><h3>${esc(n)}</h3><span class="small mut">Test del ${esc(fdate(r.t))}${viejo(r.t) ? ' · <span style="color:var(--oro)">conviene repetirlo</span>' : ''}</span></span><b class="rmval">${kg(Math.round(r.v * 10) / 10)}</b><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>
+   <p class="small mut" style="margin:10px 0 0">Conviene repetirlo cada 6–8 semanas. Toca uno para repetirlo.</p>` : '<p class="small mut" style="margin:6px 0 0">Aún no has hecho ningún test. Mientras tanto, los pesos salen de tus series.</p>'}</section>`;
+}
+function nuevoTest(n) {
+  const ej = ejerciciosTest(), ex = n && ej.includes(n) ? n : ej.includes('Press banca') ? 'Press banca' : ej[0];
+  tst = { fase: 'conf', ex, met: 'est', ints: [], cal: [], w: 0, r: 5, ref: 0 };
+  st.sheet = 'test'; render();
+}
+function refTest(n) { // lo que esperamos que levantes una vez: último test o 1RM estimado con tus series
+  const rt = rmTest(n), m = marks(YO)[n]; return Math.max(rt ? rt.v : 0, m && m.v ? m.v : 0);
+}
+function empezarTest() {
+  const ref = refTest(tst.ex), paso = pasoPeso(tst.ex), red = v => Math.max(0, Math.round(v / paso) * paso);
+  tst.fase = 'hacer'; tst.t0 = Date.now();
+  if (tst.met === 'dir') { tst.ref = red(ref); tst.cal = CAL_TEST.map(() => false); tst.ints = [{ w: red(ref * 0.95), ok: null }]; }
+  else { tst.w = red(ref ? ref / (1 + 6 / 30) : 0); tst.r = 6; }
+  render(); $('scr').scrollTop = 0;
+}
+function marcarIntento(v) {
+  const [k, bien] = v.split(':').map(Number), x = tst.ints[k]; if (!x || !(x.w > 0)) return;
+  x.ok = !!bien; vibrar(bien ? 'serie' : 'ajuste');
+  const paso = pasoPeso(tst.ex);
+  if (k === tst.ints.length - 1 && tst.ints.length < 5) { // propone el siguiente intento: +2,5 % si salió, −2,5 % si no
+    const w = bien ? Math.max(x.w + paso, Math.ceil(x.w * 1.025 / paso) * paso) : Math.max(0, Math.floor(x.w * 0.975 / paso) * paso);
+    tst.ints.push({ w, ok: null });
+  }
+  render();
+}
+function resultadoTest() {
+  if (!tst) return 0;
+  if (tst.met === 'dir') return Math.max(0, ...tst.ints.filter(x => x.ok && x.w > 0).map(x => x.w));
+  return tst.w > 0 && tst.r >= 1 ? Math.round(e1(tst.w, Math.min(tst.r, 10)) * 10) / 10 : 0;
+}
+function vResultadoTest() {
+  const res = resultadoTest(); if (!res) return '';
+  const antes = marks(YO)[tst.ex];
+  return `<section class="card cut rmres" id="rmres"><div class="row between"><span class="eyebrow">Resultado</span><b class="rmgrande">${kg(res)}</b></div>
+   <p class="small" style="margin:4px 0 10px;line-height:1.5">${antes && antes.v ? `Antes estimábamos ${kg(Math.round(antes.v))} con tus series. ` : ''}Desde ahora, tus sesiones de ${esc(tst.ex.toLowerCase())} calcularán el peso a partir de ${kg(res)}.</p>
+   <button class="btn pri full" type="button" data-tstguardar ${tst.guardando ? 'disabled' : ''}>${tst.guardando ? 'Guardando…' : 'Guardar test'}</button></section>`;
+}
+function pintaCal() { // recalcula el calentamiento en el sitio
+  const paso = pasoPeso(tst.ex), red = v => Math.max(0, Math.round(v / paso) * paso);
+  CAL_TEST.forEach(([p, r], k) => { const el = document.querySelector(`[data-calw="${k}"]`); if (el) el.textContent = `${tst.ref ? kg(red(tst.ref * p)) : '—'} × ${r}`; });
+}
+function pintaTest() { // actualiza el resultado sin repintar la pantalla (para no perder el foco del teclado)
+  const el = $('rmres'), h = vResultadoTest();
+  if (el && h) el.outerHTML = h; else if (el) el.remove(); else if (h) { const ref = $('rmhueco'); if (ref) ref.insertAdjacentHTML('afterend', h); }
+}
+function vTest() {
+  if (!tst) return `<button class="back" type="button" data-close>← Volver</button>`;
+  const peligro = tst.met === 'dir' || EX[tst.ex].eq === 'Barra';
+  if (tst.fase === 'conf') return `<button class="back" type="button" data-close>← Volver</button><h1 style="margin:6px 0 12px">Test de RM</h1>
+   <section class="card cut"><label class="small mut" for="tstex">Ejercicio</label>
+    <select class="sel" id="tstex" data-tstex style="width:100%;margin-top:6px">${ejerciciosTest().map(n => `<option ${n === tst.ex ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></section>
+   <section class="card cut"><div class="small mut" style="margin-bottom:6px">Método</div>
+    <div class="chips" role="group" aria-label="Método del test"><button class="chip" type="button" data-tstmet="dir" aria-pressed="${tst.met === 'dir'}">1RM directo</button><button class="chip" type="button" data-tstmet="est" aria-pressed="${tst.met === 'est'}">Estimado · 3–10 rep.</button></div>
+    <p class="small" style="margin:8px 0 0;line-height:1.5">${tst.met === 'dir' ? 'Calientas de forma progresiva y haces intentos de una sola repetición, subiendo el peso hasta el máximo que puedas levantar con buena técnica. Es la medida más exacta.' : 'Haces una serie hasta casi el fallo con un peso que puedas mover entre 3 y 10 veces, y el RM se estima con la fórmula de Epley. Es más seguro si no tienes experiencia, como recomienda la NSCA.'}</p></section>
+   ${peligro ? `<section class="card aviso"><p class="small" style="margin:0;line-height:1.5"><b>Seguridad:</b> en press banca y sentadilla, hazlo con alguien que te ayude o con barras de seguridad. Para si notas dolor o la técnica se rompe.</p></section>` : ''}
+   <button class="btn pri full" type="button" data-tstempezar>Empezar el test</button>`;
+  const cab = `<button class="back" type="button" data-close>← Volver</button><div class="eyebrow" style="margin-top:6px">Test · ${esc(tst.ex)}</div><h1 style="margin:2px 0 12px">${tst.met === 'dir' ? '1RM directo' : 'RM estimado'}</h1>`;
+  if (tst.met === 'est') return cab + `<section class="card cut"><p class="small" style="margin:0 0 10px;line-height:1.5">Calienta con 2 o 3 series ligeras. Después haz <b>una serie hasta casi el fallo</b> (de 3 a 10 repeticiones) y apunta el peso y las repeticiones.</p>
+    <div class="grid2"><label class="small mut">Kilos<input class="num" type="number" inputmode="decimal" step="${pasoPeso(tst.ex)}" min="0" data-tstw value="${tst.w || ''}" style="margin-top:4px"></label>
+    <label class="small mut">Repeticiones<input class="num" type="number" inputmode="numeric" min="1" max="20" data-tstr value="${tst.r}" style="margin-top:4px"></label></div>
+    <p class="small mut" style="margin:8px 0 0">Con más de 10 repeticiones la estimación pierde precisión, así que se calcula como si fueran 10.</p></section>
+    <i id="rmhueco"></i>${vResultadoTest()}`;
+  const paso = pasoPeso(tst.ex), red = v => Math.max(0, Math.round(v / paso) * paso);
+  return cab + `<section class="card cut"><h2>Calentamiento</h2><label class="small mut" style="display:block;margin-bottom:8px">Peso que crees que puedes levantar una vez <input class="num" type="number" inputmode="decimal" step="${paso}" min="0" data-tstref value="${tst.ref || ''}" style="margin-top:4px" aria-describedby="calnota"></label>
+    <div class="list">${CAL_TEST.map(([p, r, d], k) => `<div class="tstrow${tst.cal[k] ? ' hecha' : ''}"><span class="small mut">${Math.round(p * 100)} %</span><b data-calw="${k}">${tst.ref ? kg(red(tst.ref * p)) : '—'} × ${r}</b><span class="small mut">${d / 60} min</span><button class="chk" type="button" data-tstcal="${k}" aria-pressed="${!!tst.cal[k]}" aria-label="Calentamiento ${k + 1} hecho">✓</button></div>`).join('')}</div>
+    <p class="small mut" id="calnota" style="margin:8px 0 0">El calentamiento se recalcula si cambias el peso de arriba.</p></section>
+   <section class="card cut"><div class="row between"><h2 style="margin:0">Intentos</h2><span class="small mut">3–5 min de descanso</span></div>
+    <div class="list" style="margin-top:6px">${tst.ints.map((x, k) => `<div class="tstrow int"><span class="small mut">Intento ${k + 1}</span>
+     <input class="num" type="number" inputmode="decimal" step="${paso}" min="0" data-tstiw="${k}" value="${x.w || ''}" aria-label="Kilos del intento ${k + 1}" ${x.ok != null ? 'disabled' : ''}>
+     <button class="chk${x.ok === true ? ' si' : ''}" type="button" data-tstok="${k}:1" aria-pressed="${x.ok === true}" aria-label="Intento ${k + 1} conseguido" ${x.ok != null ? 'disabled' : ''}>✓</button>
+     <button class="chk no${x.ok === false ? ' si' : ''}" type="button" data-tstok="${k}:0" aria-pressed="${x.ok === false}" aria-label="Intento ${k + 1} fallado" ${x.ok != null ? 'disabled' : ''}>✕</button></div>`).join('')}</div>
+    <p class="small mut" style="margin:8px 0 0">${tst.ints.length >= 5 && tst.ints.every(x => x.ok != null) ? 'Ya has hecho 5 intentos: con más, la fatiga falsea el resultado.' : 'Tras cada intento, la app propone el siguiente: un 2,5 % más si salió y un 2,5 % menos si no. Lo ideal es encontrar el máximo en 3–5 intentos.'}</p></section>
+   <i id="rmhueco"></i>${vResultadoTest()}`;
+}
+async function guardarTestRM() {
+  const res = resultadoTest(); if (!res || tst.guardando || sinRed()) return;
+  const n = tst.ex, e = EX[n], paso = pasoPeso(n), red = v => Math.max(0, Math.round(v / paso) * paso);
+  const series = tst.met === 'dir'
+    ? [...CAL_TEST.filter((c, k) => tst.cal[k] && tst.ref).map(([p, r]) => ({ w: red(tst.ref * p), r, tipo: 'Calentamiento' })), ...tst.ints.filter(x => x.ok && x.w > 0).map(x => ({ w: x.w, r: 1, tipo: 'Efectiva' }))]
+    : [{ w: tst.w, r: tst.r, tipo: 'Efectiva' }];
+  tst.guardando = true; render();
+  let sid = null;
+  try {
+    const t0 = new Date(tst.t0 || Date.now()), oid = objDe().id, nombre = `Test de RM · ${n}`;
+    // la plantilla del test se crea ya archivada: cada SESIÓN necesita su PLANTILLA, pero no debe salir en tus listas
+    const pl = ok(await sb.from('plantilla').insert({ nombre, id_usuario: YO, id_objetivo: oid, archivada: true }).select('id_plantilla').single()).id_plantilla;
+    ok(await sb.from('incluye').insert({ id_plantilla: pl, id_ejercicio: e.id, orden: 1, series_objetivo: 1, repeticiones_objetivo: tst.met === 'dir' ? 1 : Math.min(tst.r, 10), descanso_seg: 180 }));
+    sid = ok(await sb.from('sesion').insert({ nombre, fecha: ymd(t0), hora_inicio: hms(t0), duracion_min: Math.max(1, Math.round((Date.now() - t0) / 60000)), peso_corporal_kg: +ME.peso_corporal_kg || null, id_objetivo: oid, id_usuario: YO, id_plantilla: pl, tipo: 'Test' }).select('id_sesion').single()).id_sesion;
+    ok(await sb.from('serie').insert(series.map((x, i) => ({ id_sesion: sid, id_ejercicio: e.id, numero_serie: i + 1, peso_kg: x.w, repeticiones: x.r, tipo: x.tipo, rpe: null }))));
+    await cargarUsuario(); await guardarLogros();
+    tst = null; st.sheet = null; st.tab = 'entrenar'; st.seg = 'test'; render(); vibrar('record');
+    toast(`RM guardado: ${kg(res)} en ${n.toLowerCase()}`);
+  } catch (err) {
+    console.error(err); if (sid) await sb.from('sesion').delete().eq('id_sesion', sid);
+    tst.guardando = false; render(); toast('No se pudo guardar el test. Revisa la conexión.');
+  }
+}
+
 /* CORREGIR UNA SESIÓN YA GUARDADA */
 // Solo las mías y ya subidas. Al guardar se borran o actualizan las series; Supabase recalcula
 // el volumen (serie_recalcula_volumen) y los récords y rangos (serie_recalcula_marcas).
@@ -1120,7 +1270,7 @@ function vRegistro() {
   ${wk.map((v, i) => `<div style="display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:4px"><span class="small" style="text-align:center">${(v / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })}t</span><div style="height:${Math.max(3, v / mx * 90)}%;background:${i === 5 ? 'var(--lima)' : 'var(--verde)'};clip-path:polygon(0 8px,100% 0,100% 100%,0 100%)"></div></div>`).join('')}</div>
   <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:4px">${wk.map((_, i) => `<span class="eyebrow" style="text-align:center">${i === 5 ? 'Esta' : '-' + (5 - i)}</span>`).join('')}</div></section>
   <section class="card"><h2>Progreso</h2><select class="sel" id="prog" aria-label="Ejercicio" style="width:100%;margin-bottom:8px">${done.map(n => `<option ${n === st.prog ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>${chart(hist)}<p class="small mut" style="margin:6px 0 0">1RM estimado con la fórmula de Epley.</p></section>
-  <section class="card"><h2>Historial</h2><p class="small mut" style="margin:-4px 0 6px">Toca una sesión para verla o corregirla.</p><div class="list">${mias.slice(0, 30).map(s => `<div class="item${s.pend ? '' : ' abre'}"${s.pend ? '' : ` role="button" tabindex="0" data-verses="${s.id}" aria-label="Ver o corregir ${esc(s.n)} del ${esc(fdate(s.t))}"`}><span class="grow"><h3>${esc(s.n)}</h3><span class="small mut">${esc(fdate(s.t))} · ${esc(objDe(s.obj).n)} · ${s.dur} min · ${fmt(vol(s))} kg</span>${(() => { const cs = COM.filter(c => c.id_sesion === s.id); return cs.length ? cs.map(c => `<span class="small" style="display:block;margin-top:4px;border-left:2px solid var(--lima);padding-left:8px;white-space:pre-wrap"><b>${esc(c.autor)}:</b> ${esc(c.texto)}</span>`).join('') : ''; })()}</span>${s.pend ? '<span class="tag" style="color:var(--oro)">Por subir</span>' : `${s.likes.size ? `<button class="likers" type="button" data-quien="${s.id}" aria-label="Ver a quién le gusta: ${s.likes.size}">▲ ${s.likes.size}</button>` : '<span class="small mut">▲ 0</span>'}<span class="chev" aria-hidden="true">›</span>`}</div>`).join('')}</div></section>`;
+  <section class="card"><h2>Historial</h2><p class="small mut" style="margin:-4px 0 6px">Toca una sesión para verla o corregirla.</p><div class="list">${mias.slice(0, 30).map(s => `<div class="item${s.pend ? '' : ' abre'}"${s.pend ? '' : ` role="button" tabindex="0" data-verses="${s.id}" aria-label="Ver o corregir ${esc(s.n)} del ${esc(fdate(s.t))}"`}><span class="grow"><h3>${esc(s.n)}${esTest(s) ? ' <span class="tag objtag">Test</span>' : ''}</h3><span class="small mut">${esc(fdate(s.t))} · ${esc(objDe(s.obj).n)} · ${s.dur} min · ${fmt(vol(s))} kg</span>${(() => { const cs = COM.filter(c => c.id_sesion === s.id); return cs.length ? cs.map(c => `<span class="small" style="display:block;margin-top:4px;border-left:2px solid var(--lima);padding-left:8px;white-space:pre-wrap"><b>${esc(c.autor)}:</b> ${esc(c.texto)}</span>`).join('') : ''; })()}</span>${s.pend ? '<span class="tag" style="color:var(--oro)">Por subir</span>' : `${s.likes.size ? `<button class="likers" type="button" data-quien="${s.id}" aria-label="Ver a quién le gusta: ${s.likes.size}">▲ ${s.likes.size}</button>` : '<span class="small mut">▲ 0</span>'}<span class="chev" aria-hidden="true">›</span>`}</div>`).join('')}</div></section>`;
 }
 
 /* AMIGOS */
@@ -1362,8 +1512,8 @@ async function guardarTest(btn) {
     const pl = ok(await sb.from('plantilla').insert({ nombre, id_usuario: YO, id_objetivo: oid }).select('id_plantilla').single()).id_plantilla;
     ok(await sb.from('incluye').insert(filas.map(([n, , x], i) => ({ id_plantilla: pl, id_ejercicio: EX[n].id, orden: i + 1, series_objetivo: 1, repeticiones_objetivo: +x.r, descanso_seg: 180 }))));
     const series = filas.map(([n, , x]) => ({ ex: n, w: +x.w || 0, r: +x.r, tipo: 'E', rpe: null }));
-    const ses = { n: nombre, t: t0.getTime(), dur: 0, series, likes: new Set(), u: YO, bw: +ME.peso_corporal_kg || null, obj: oid };
-    const row = ok(await sb.from('sesion').insert({ nombre, fecha: ymd(t0), hora_inicio: hms(t0), duracion_min: 1, peso_corporal_kg: +ME.peso_corporal_kg || null, id_objetivo: oid, id_usuario: YO, id_plantilla: pl }).select('id_sesion').single());
+    const ses = { n: nombre, t: t0.getTime(), dur: 0, series, likes: new Set(), u: YO, bw: +ME.peso_corporal_kg || null, obj: oid, tipo: 'Test' };
+    const row = ok(await sb.from('sesion').insert({ nombre, fecha: ymd(t0), hora_inicio: hms(t0), duracion_min: 1, peso_corporal_kg: +ME.peso_corporal_kg || null, id_objetivo: oid, id_usuario: YO, id_plantilla: pl, tipo: 'Test' }).select('id_sesion').single());
     const ins = await sb.from('serie').insert(series.map(x => ({ id_sesion: row.id_sesion, id_ejercicio: EX[x.ex].id, numero_serie: 1, peso_kg: x.w, repeticiones: x.r, tipo: 'Efectiva', rpe: null })));
     if (ins.error) { await sb.from('sesion').delete().eq('id_sesion', row.id_sesion); throw ins.error; }
     ses.id = row.id_sesion; ses.pl = pl; S.push(ses);
@@ -1701,7 +1851,7 @@ function vAlumno(id) {
     <section class="card"><h2>Volumen semanal</h2><p class="small mut" style="margin:0 0 8px">Media de las últimas 4 semanas. Referencia para ${esc(o.n.toLowerCase())}: ${o.smin}-${o.smax} series por músculo.</p>
      <div class="list">${Object.entries(vz).filter(([z, n]) => n > 0 || GRANDES_M.includes(z)).sort((x, y) => y[1] - x[1]).map(([z, n]) => { const e = estado(n, o); return `<div class="item" style="padding:6px 0"><span class="grow small">${esc(z)}</span><b class="small" style="color:${e === 'ok' ? 'var(--lima)' : e === 'bajo' ? '#D9AE2B' : e === 'alto' ? '#5AA9E6' : 'var(--mut)'}">${fmtS(n)}</b></div>`; }).join('')}</div></section>
     <section class="card"><h2>Equilibrio muscular</h2><div class="list">${eq.map(p => `<div class="item" style="padding:6px 0"><span class="grow small">${esc(p.n)}</span><span class="small" style="color:${p.estado === 'ok' ? 'var(--lima)' : p.estado === 'des' ? '#D9AE2B' : 'var(--mut)'}">${p.estado === 'ok' ? 'Equilibrado' : p.estado === 'des' ? 'Desequilibrio' : 'Sin datos'}</span></div>`).join('')}</div></section>
-    <section class="card"><h2>Últimas sesiones</h2>${L.length ? `<div class="list">${L.slice(-8).reverse().map(s => { const top = s.series.filter(x => x.tipo === 'E').reduce((m, x) => !m || e1(x.w, x.r) > e1(m.w, m.r) ? x : m, null); const cs = (a.coms || []).filter(c => c.id_sesion === s.id).sort((x, y) => Date.parse(x.fecha) - Date.parse(y.fecha)); return `<div class="item" style="align-items:flex-start;flex-wrap:wrap"><span class="grow"><h3>${esc(s.n)}</h3><span class="small mut">${esc(fdate(s.t))} · ${s.dur} min · ${fmt(vol(s))} kg${top ? ` · mejor: ${esc(top.ex)} ${kg(top.w)} × ${top.r}` : ''}</span></span><button class="btn sm" type="button" data-comentar="${s.id}">Comentar</button>
+    <section class="card"><h2>Últimas sesiones</h2>${L.length ? `<div class="list">${L.slice(-8).reverse().map(s => { const top = s.series.filter(x => x.tipo === 'E').reduce((m, x) => !m || e1(x.w, x.r) > e1(m.w, m.r) ? x : m, null); const cs = (a.coms || []).filter(c => c.id_sesion === s.id).sort((x, y) => Date.parse(x.fecha) - Date.parse(y.fecha)); return `<div class="item" style="align-items:flex-start;flex-wrap:wrap"><span class="grow"><h3>${esc(s.n)}${esTest(s) ? ' <span class="tag objtag">Test</span>' : ''}</h3><span class="small mut">${esc(fdate(s.t))} · ${s.dur} min · ${fmt(vol(s))} kg${top ? ` · mejor: ${esc(top.ex)} ${kg(top.w)} × ${top.r}` : ''}</span></span><button class="btn sm" type="button" data-comentar="${s.id}">Comentar</button>
      ${cs.map(c => `<span class="small" style="flex-basis:100%;display:flex;gap:6px;align-items:flex-start;margin-top:6px;border-left:2px solid var(--lima);padding-left:8px"><span style="flex:1;white-space:pre-wrap">${esc(c.texto)}<span class="mut" style="display:block">${esc(fechaHora(c.fecha))}${c.leido ? ' · Leído' : ''}</span></span><button class="btn sm ghost" type="button" data-borrarcom="${c.id_comentario}" aria-label="Borrar comentario">✕</button></span>`).join('')}</div>`; }).join('')}</div>` : '<p class="small mut" style="margin:0">Aún no ha entrenado.</p>'}</section>`;
   });
   const meses = a.full ? [...new Set(a.full.map(s => mesClave(s.t)))].sort((x, y) => y - x) : [];
@@ -1948,7 +2098,7 @@ function render() {
   nav();
   if (st.onb) { $('tabs').hidden = true; $('scr').innerHTML = vOnb(); document.querySelectorAll('.rest,.celeb,.livebar').forEach(x => x.remove()); document.querySelectorAll('.velo,.hoja').forEach(x => x.remove()); if (st.panel) { $('app').insertAdjacentHTML('beforeend', vPanel()); const h = $('hoja'); if (h) swipeCerrar(h); } return; }
   let h;
-  if (st.sheet) h = { ficha: () => vFicha(st.exn), buscar: vBuscar, crear: vCrear, ejform: vEjForm, alumno: () => vAlumno(st.alu), perfil: vPerfil, objetivos: vObjetivos, sesion: vSesion }[st.sheet]();
+  if (st.sheet) h = { ficha: () => vFicha(st.exn), buscar: vBuscar, crear: vCrear, ejform: vEjForm, alumno: () => vAlumno(st.alu), perfil: vPerfil, objetivos: vObjetivos, sesion: vSesion, test: vTest }[st.sheet]();
   else if (st.live && (st.tab === 'entrenar' || st.liveFocus)) h = vLive();
   else h = { inicio: vInicio, entrenar: vEntrenar, rangos: vRangos, registro: vRegistro, amigos: vAmigos }[st.tab]();
   $('scr').innerHTML = h; if (nuevaPantalla) $('scr').scrollTop = 0;
@@ -2112,12 +2262,15 @@ const vibraOn = () => lsGet(VIB_KEY) !== false && !matchMedia('(prefers-reduced-
 function vibrar(tipo) { try { if (vibraOn() && navigator.vibrate) navigator.vibrate(PATRONES[tipo] || 15); } catch { } }
 /* ajuste rápido del peso con ‹ ›: el salto depende del material; mantener pulsado acelera */
 const pasoPeso = n => ({ 'Mancuernas': 2, 'Kettlebell': 2, 'Máquina': 5, 'Polea': 5 })[(EX[n] || {}).eq] ?? 2.5;
+const pctRM = (it, w) => it.rm && it.rm.v > 0 && +w > 0 ? `${Math.round(+w / it.rm.v * 100)} % del RM` : '';
+const pintaPct = (i, j) => { const it = st.live && st.live.items[i], el = document.querySelector(`[data-pct="${i}:${j}"]`); if (it && el) el.textContent = pctRM(it, it.sets[j].w); };
 function ajustaPeso(ij3) {
   const [i, j, sg] = ij3.split(':').map(Number), it = st.live && st.live.items[i]; if (!it || !it.sets[j]) return;
   const p = pasoPeso(it.n), w = Math.max(0, Math.round(((+it.sets[j].w || 0) + sg * p) * 100) / 100);
   if (w === +it.sets[j].w) return;
   it.sets[j].w = w; guardarLive(); vibrar('ajuste');
   const inp = document.querySelector(`[data-w="${i}:${j}"]`); if (inp) inp.value = w;
+  pintaPct(i, j);
 }
 let ajusteT = null;
 const paraAjuste = () => { clearTimeout(ajusteT); ajusteT = null; };
@@ -2251,6 +2404,13 @@ document.addEventListener('click', async ev => {
   if (d.m && b.closest('.tap')) { if (st.tab === 'inicio' && !st.sheet) { st.musSem = st.musSem === d.m ? null : d.m; } else st.mus = st.mus === d.m ? null : d.m; render(); return; }
   if (d.mus !== undefined) { st.mus = null; render(); return; }
   if (d.ex) { st.prevSheet = st.sheet; st.sheet = 'ficha'; st.exn = d.ex; render(); $('scr').scrollTop = 0; return; }
+  if (d.nuevotest !== undefined) { nuevoTest(d.nuevotest || null); return; }
+  if (d.tstmet) { tst.met = d.tstmet; render(); return; }
+  if (d.tstempezar !== undefined) { empezarTest(); return; }
+  if (d.tstcal) { tst.cal[+d.tstcal] = !tst.cal[+d.tstcal]; vibrar('ajuste'); render(); return; }
+  if (d.tstok) { marcarIntento(d.tstok); return; }
+  if (d.tstguardar !== undefined) { guardarTestRM(); return; }
+  if (d.close !== undefined && st.sheet === 'test' && tst && tst.fase === 'hacer' && !tst.guardando) { st.pregunta = { t: '¿Dejar el test?', d: 'No se guardará nada de este test.', no: 'Seguir con el test', si: 'Dejarlo', fn: () => { tst = null; st.sheet = null; render(); } }; render(); return; }
   if (d.quien) { st.panel = { tipo: 'likes', id: +d.quien }; render(); return; }
   if (d.verses) { abrirSesion(+d.verses); return; }
   if (d.edser) { ed.abierta = ed.abierta === d.edser ? null : d.edser; render(); return; }
@@ -2341,13 +2501,18 @@ document.addEventListener('input', ev => {
   if (t.id === 'comtxt') { if (st.panel) st.panel.txt = t.value; const c = $('comcnt'); if (c) c.textContent = t.value.length + '/500'; return; }
   if (d.ew) { const [i, j] = ij(d.ew); ed.items[i].sets[j].w = Math.max(0, +String(t.value).replace(',', '.') || 0); marcaCambio(); return; }
   if (d.er) { const [i, j] = ij(d.er); ed.items[i].sets[j].r = Math.max(1, Math.min(100, Math.round(+t.value) || 1)); marcaCambio(); return; }
-  if (d.w) { const [i, j] = ij(d.w); st.live.items[i].sets[j].w = Math.max(0, +String(t.value).replace(',', '.') || 0); guardarLive(); return; }
+  if (d.w) { const [i, j] = ij(d.w); st.live.items[i].sets[j].w = Math.max(0, +String(t.value).replace(',', '.') || 0); guardarLive(); pintaPct(i, j); return; }
+  if (d.tstw !== undefined) { tst.w = Math.max(0, +String(t.value).replace(',', '.') || 0); pintaTest(); return; }
+  if (d.tstr !== undefined) { tst.r = Math.max(1, Math.round(+t.value) || 1); pintaTest(); return; }
+  if (d.tstref !== undefined) { tst.ref = Math.max(0, +String(t.value).replace(',', '.') || 0); pintaCal(); return; }
+  if (d.tstiw) { tst.ints[+d.tstiw].w = Math.max(0, +String(t.value).replace(',', '.') || 0); pintaTest(); return; }
   if (d.r) { const [i, j] = ij(d.r); st.live.items[i].sets[j].r = Math.max(1, Math.round(+t.value) || 1); guardarLive(); return; }
   if (d.f) { draft.e[+d.i][d.f] = Math.max(d.f === 'd' ? 0 : 1, +t.value || 0); return; }
 });
 document.addEventListener('change', ev => {
   const t = ev.target, d = t.dataset;
   if (d.vibra !== undefined) { lsSet(VIB_KEY, t.checked); if (t.checked) vibrar('record'); return; }
+  if (d.tstex !== undefined && tst) { tst.ex = t.value; render(); return; }
   if (t.name === 'ejbase' && st.sheet === 'ejform' && ejd) { leerFormEj(); const y = $('scr').scrollTop; render(); $('scr').scrollTop = y; return; }
   if (t.id === 'esentrenador') {
     if (!t.checked && (misAlumnos().length || invitacionesEnviadas().length)) { t.checked = true; st.panel = { tipo: 'dejarentrenar' }; render(); return; }

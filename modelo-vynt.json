@@ -98,6 +98,7 @@
         "Duración (min)",
         "Volumen total (kg)",
         "Peso corporal (kg)",
+        "Tipo",
         "Id usuario",
         "Id plantilla",
         "Id objetivo"
