@@ -32,16 +32,14 @@
         "Fecha de creación",
         "Archivada",
         "Id usuario",
-        "Id objetivo",
-        "Id alumno"
+        "Id objetivo"
       ],
       "clave": [
         "Id plantilla"
       ],
       "foranea": [
         "Id usuario",
-        "Id objetivo",
-        "Id alumno"
+        "Id objetivo"
       ],
       "x": 738,
       "y": 413
@@ -58,15 +56,12 @@
         "Descripción",
         "Plano",
         "Articulaciones",
-        "Fracción peso corporal",
-        "Id creador"
+        "Fracción peso corporal"
       ],
       "clave": [
         "Id ejercicio"
       ],
-      "foranea": [
-        "Id creador"
-      ],
+      "foranea": [],
       "x": 1138,
       "y": 413
     },
@@ -229,6 +224,53 @@
       ],
       "x": 429,
       "y": 742
+    },
+    {
+      "id": "plan",
+      "nombre": "PLAN",
+      "atributos": [
+        "Id plan",
+        "Nombre",
+        "Tipo de meta",
+        "Valor inicial (kg)",
+        "Valor meta (kg)",
+        "Fecha de inicio",
+        "Fecha de fin",
+        "Días por semana",
+        "Modelo",
+        "Estado",
+        "Fecha de creación",
+        "Id usuario"
+      ],
+      "clave": [
+        "Id plan"
+      ],
+      "foranea": [
+        "Id usuario"
+      ],
+      "x": 2012,
+      "y": 556
+    },
+    {
+      "id": "bloque",
+      "nombre": "BLOQUE",
+      "atributos": [
+        "Id plan",
+        "Nº de bloque",
+        "Fase",
+        "Semanas",
+        "Id objetivo"
+      ],
+      "clave": [
+        "Id plan",
+        "Nº de bloque"
+      ],
+      "foranea": [
+        "Id plan",
+        "Id objetivo"
+      ],
+      "x": 1581,
+      "y": 556
     }
   ],
   "correspondencias": [
@@ -720,9 +762,17 @@
     {
       "id": "disena",
       "nombre": "DISEÑA",
-      "atributos": [],
-      "clave": [],
-      "foranea": [],
+      "atributos": [
+        "Id ejercicio",
+        "Id usuario"
+      ],
+      "clave": [
+        "Id ejercicio"
+      ],
+      "foranea": [
+        "Id ejercicio",
+        "Id usuario"
+      ],
       "x": 738,
       "y": 80,
       "conexiones": [
@@ -774,9 +824,17 @@
     {
       "id": "asigna",
       "nombre": "ASIGNA",
-      "atributos": [],
-      "clave": [],
-      "foranea": [],
+      "atributos": [
+        "Id plantilla",
+        "Id usuario"
+      ],
+      "clave": [
+        "Id plantilla"
+      ],
+      "foranea": [
+        "Id plantilla",
+        "Id usuario"
+      ],
       "x": 538,
       "y": 338,
       "conexiones": [
@@ -831,6 +889,185 @@
           "entidad": "comentario",
           "cardinalidad": "N",
           "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "sigue",
+      "nombre": "SIGUE",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 1375,
+      "y": 122,
+      "conexiones": [
+        {
+          "entidad": "usuario",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "plan",
+          "cardinalidad": "N",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "planifica",
+      "nombre": "PLANIFICA",
+      "atributos": [
+        "Id plan",
+        "Id usuario"
+      ],
+      "clave": [
+        "Id plan"
+      ],
+      "foranea": [
+        "Id plan",
+        "Id usuario"
+      ],
+      "x": 750,
+      "y": 148,
+      "conexiones": [
+        {
+          "entidad": "usuario",
+          "cardinalidad": "1",
+          "obligatoria": false
+        },
+        {
+          "entidad": "plan",
+          "cardinalidad": "N",
+          "obligatoria": false
+        }
+      ]
+    },
+    {
+      "id": "se_divide_en",
+      "nombre": "SE DIVIDE EN",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 1812,
+      "y": 556,
+      "conexiones": [
+        {
+          "entidad": "plan",
+          "cardinalidad": "1",
+          "obligatoria": true
+        },
+        {
+          "entidad": "bloque",
+          "cardinalidad": "N",
+          "obligatoria": true
+        }
+      ]
+    },
+    {
+      "id": "se_centra_en",
+      "nombre": "SE CENTRA EN",
+      "atributos": [],
+      "clave": [],
+      "foranea": [],
+      "x": 1392,
+      "y": 556,
+      "conexiones": [
+        {
+          "entidad": "bloque",
+          "cardinalidad": "N",
+          "obligatoria": true
+        },
+        {
+          "entidad": "objetivo",
+          "cardinalidad": "1",
+          "obligatoria": false
+        }
+      ]
+    },
+    {
+      "id": "apunta_a",
+      "nombre": "APUNTA A",
+      "atributos": [
+        "Id plan",
+        "Id ejercicio"
+      ],
+      "clave": [
+        "Id plan"
+      ],
+      "foranea": [
+        "Id plan",
+        "Id ejercicio"
+      ],
+      "x": 1750,
+      "y": 174,
+      "conexiones": [
+        {
+          "entidad": "plan",
+          "cardinalidad": "N",
+          "obligatoria": false
+        },
+        {
+          "entidad": "ejercicio",
+          "cardinalidad": "1",
+          "obligatoria": false
+        }
+      ]
+    },
+    {
+      "id": "mejora",
+      "nombre": "MEJORA",
+      "atributos": [
+        "Id plan",
+        "Id músculo"
+      ],
+      "clave": [
+        "Id plan"
+      ],
+      "foranea": [
+        "Id plan",
+        "Id músculo"
+      ],
+      "x": 1812,
+      "y": 495,
+      "conexiones": [
+        {
+          "entidad": "plan",
+          "cardinalidad": "N",
+          "obligatoria": false
+        },
+        {
+          "entidad": "musculo",
+          "cardinalidad": "1",
+          "obligatoria": false
+        }
+      ]
+    },
+    {
+      "id": "aspira_a",
+      "nombre": "ASPIRA A",
+      "atributos": [
+        "Id plan",
+        "Id rango"
+      ],
+      "clave": [
+        "Id plan"
+      ],
+      "foranea": [
+        "Id plan",
+        "Id rango"
+      ],
+      "x": 1812,
+      "y": 805,
+      "conexiones": [
+        {
+          "entidad": "plan",
+          "cardinalidad": "N",
+          "obligatoria": false
+        },
+        {
+          "entidad": "rango",
+          "cardinalidad": "1",
+          "obligatoria": false
         }
       ]
     }
