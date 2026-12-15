@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
-import { FORMAS } from './formas.js?v=49';
+import { FORMAS } from './formas.js?v=50';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -34,6 +34,7 @@ const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localSt
 /* datos */
 let EX = {}, EXID = {}, R = [], GR = {}, M2G = {}, MUS = [], LOGROS = [], VYNT_PL = [];
 let OBTF = {}, OBJ = [], OBJID = {};
+const MUSID = {}, MUSN = {}; // músculo: nombre ↔ id
 let YO = null, ME = null, U = [], UID = {}, S = [], MINE = [], LOGRA = {}, OBT = new Set(), AM = [], LIKES_DADOS = 0;
 const COLORES = ['#5AA9E6', '#FF8A3D', '#9B7BFF', '#6FBF8A', '#F2C230', '#FF9E9E', '#8A9490'];
 let catalogoListo = false, ASIG = [], DE_ENT = [];
@@ -56,7 +57,7 @@ async function cargarCatalogo() {
   OBJ = objs.map(o => ({ id: o.id_objetivo, n: o.nombre, d: o.descripcion, rmin: o.repeticiones_min, rmax: o.repeticiones_max, pmin: +o.porcentaje_1rm_min, pmax: +o.porcentaje_1rm_max, s: o.series, desc: o.descanso_seg, rpemin: o.rpe_min, rpemax: o.rpe_max, smin: o.series_semanales_min, smax: o.series_semanales_max }));
   OBJID = {}; OBJ.forEach(o => OBJID[o.id] = o);
   const gn = {}; grupos.forEach(g => { gn[g.id_grupo] = g.nombre; GR[g.nombre] = []; });
-  const mn = {}; musculos.forEach(m => { mn[m.id_musculo] = m.nombre; GR[gn[m.id_grupo]].push(m.nombre); M2G[m.nombre] = gn[m.id_grupo]; });
+  const mn = {}; musculos.forEach(m => { mn[m.id_musculo] = m.nombre; MUSID[m.nombre] = m.id_musculo; MUSN[m.id_musculo] = m.nombre; GR[gn[m.id_grupo]].push(m.nombre); M2G[m.nombre] = gn[m.id_grupo]; });
   MUS = Object.keys(M2G);
   R = rangos.map(r => ({ id: r.id_rango, o: r.orden - 1, n: r.nombre, c: r.color, i: r.representacion }));
   const rix = {}; R.forEach((r, i) => rix[r.id] = i);
@@ -143,6 +144,7 @@ async function cargarUsuario() {
   LIKES_DADOS = count || 0;
   await cargarVinculos();
   await cargarComentarios();
+  await cargarPlanes();
 }
 
 /* rangos */
@@ -416,6 +418,7 @@ function vInicio() {
   ${(() => { const nuevas = DE_ENT.filter(p => !S.some(s => s.u === YO && s.pl === p.id)); return nuevas.length ? `<section class="card cut" style="border-left:3px solid var(--lima)"><div class="eyebrow">De ${esc(miEntrenador()?.nombre || 'tu entrenador')}</div><h2 style="margin:2px 0 8px">${nuevas.length === 1 ? 'Tienes una rutina nueva' : `Tienes ${nuevas.length} rutinas nuevas`}</h2><p class="small mut" style="margin:0 0 10px">${esc(nuevas.map(p => p.n).join(' · '))}</p><button class="btn pri full" type="button" data-irent>Ver mis rutinas</button></section>` : ''; })()}
   ${comNoLeidos().length ? `<section class="card cut" style="border-left:3px solid var(--lima)"><div class="eyebrow">${esc(comNoLeidos()[comNoLeidos().length - 1].autor)}</div><h2 style="margin:2px 0 8px">${comNoLeidos().length === 1 ? 'Ha comentado tu sesión' : `${comNoLeidos().length} comentarios nuevos`}</h2><p class="small" style="margin:0 0 10px;white-space:pre-wrap">${esc(comNoLeidos()[comNoLeidos().length - 1].texto.slice(0, 140))}${comNoLeidos()[comNoLeidos().length - 1].texto.length > 140 ? '…' : ''}</p><button class="btn pri full" type="button" data-tab="registro">Leer</button></section>` : ''}
   ${invitacionesEntrenador().map(v => `<section class="card cut" style="border-left:3px solid var(--lima)"><div class="eyebrow">Invitación</div><h2 style="margin:2px 0 8px">${esc(v.nombre)} quiere ser tu entrenador/a</h2><button class="btn pri full" type="button" data-verinvent="${v.id_entrenador}">Ver invitación</button></section>`).join('')}
+  ${planActivo() ? vPlanCard(planActivo(), true) : total ? `<button type="button" class="card cut planinv" data-verplan="${YO}"><span class="grow"><b>Planifica hacia una meta</b><span class="small mut">Una marca, un rango o un objetivo general, con fecha y por bloques.</span></span><span class="chev" aria-hidden="true">›</span></button>` : ''}
   ${!total ? `<section class="card cut" style="border-color:var(--verde)"><h2>Bienvenido a VYNT</h2><p class="small mut" style="margin:0 0 10px">Elige una rutina en Entrenar, marca tus series y al terminar verás tu cuerpo pintado y tus primeros rangos. Si ya entrenas, haz el test de fuerza y empieza con tus rangos reales.</p><button class="btn full" type="button" data-onb>Guía de inicio y test de fuerza</button></section>` : ''}
   ${ME.genero && ME.peso_corporal_kg && ME.fecha_nacimiento ? '' : `<button type="button" class="card cut" data-open="perfil" style="display:block;width:100%;text-align:left;border-color:var(--oro);color:inherit;font:inherit"><h2 style="color:var(--oro)">Completa tu perfil</h2><p class="small mut" style="margin:0">Tus rangos se ajustan a tu sexo, tu peso corporal y tu edad. Te falta: ${[!ME.genero && 'género', !ME.peso_corporal_kg && 'peso', !ME.fecha_nacimiento && 'fecha de nacimiento'].filter(Boolean).join(', ')}. Toca aquí para añadirlo.</p></button>`}
   <div class="grid3" style="margin-bottom:12px"><div class="stat"><b>${ss.length}</b><span>sesiones · 7 días</span></div><div class="stat"><b>${(ss.reduce((a, s) => a + vol(s), 0) / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })}<small style="font-size:15px"> t</small></b><span>movidas · 7 días</span></div><div class="stat"><b>${recs.length}</b><span>récords · 14 días</span></div></div>
@@ -515,7 +518,7 @@ function vPanel() {
   if (p.tipo === 'borrar') {
     return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
    <div class="eyebrow" style="color:var(--rojo)">No se puede deshacer</div><h2 id="pt" style="margin:2px 0 10px">Borrar mi cuenta</h2>
-   <p class="small" style="line-height:1.5;margin:0 0 10px">Se borrarán para siempre tu cuenta, tu perfil, tus sesiones y series, tus plantillas, tus marcas y rangos, tus logros, tus amistades y tus me gusta. Si quieres conservarlos, descarga antes tus datos.</p>
+   <p class="small" style="line-height:1.5;margin:0 0 10px">Se borrarán para siempre tu cuenta, tu perfil, tus sesiones y series, tus plantillas, tus planes, tus marcas y rangos, tus logros, tus amistades y tus me gusta. Si quieres conservarlos, descarga antes tus datos.</p>
    <label class="fld"><span class="eyebrow">Escribe BORRAR para confirmar</span><input class="txt" id="confborrar" autocomplete="off"></label>
    <p class="msg e" id="bmsg"></p>
    <button class="btn pri full" type="button" data-confirmaborrar style="background:var(--rojo);border-color:var(--rojo);margin-bottom:8px">Borrar mi cuenta para siempre</button>
@@ -600,6 +603,7 @@ function vPanel() {
    <p class="small mut" style="margin:0 0 14px">Fuentes: Haff y Triplett (2016). Essentials of Strength Training and Conditioning, 4.ª ed. NSCA. · Reynolds, Gordon y Robergs (2006). J Strength Cond Res, 20(3), 584-592. · Zourdos y col. (2016). J Strength Cond Res, 30(1), 267-275. · ACSM (2009). Med Sci Sports Exerc, 41(3), 687-708.</p>
    <button class="btn full" type="button" data-cerrarpanel>Entendido</button></div>`;
   }
+  if (p.tipo === 'porque' && p.que === 'plan') return panelPlanPorque();
   if (p.tipo === 'porque' && (p.que === 'test' || p.que === 'frecuencia')) {
     const t = p.que === 'test';
     const cuerpo = t ? `<p class="small" style="line-height:1.55;margin:0 0 10px">Buscar tu máximo real (1RM) exige técnica muy consolidada, un calentamiento largo y alguien que te asista. Por eso la <b>NSCA</b> recomienda, en personas sin experiencia, <b>estimarlo a partir de una serie submáxima</b>.</p>
@@ -631,6 +635,7 @@ function vPanel() {
     const ej = pl ? pl.e.slice(0, 3).map(x => { const sg = sugerido(x.n, o); return sg ? `<li>${esc(x.n)}: <b>${kg(sg.w)}</b> <span class="mut">(${sg.pct} % de tu 1RM)</span></li>` : ''; }).filter(Boolean) : [];
     return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
    <div class="eyebrow">Antes de empezar</div><h2 id="pt" style="margin:2px 0 10px">${esc(pl ? pl.n : 'Sesión libre')}</h2>
+   ${(() => { const ph = planHoy(); return ph ? `<div class="rmbox">${ph.obj.id === o.id ? `<b>Lo marca tu plan</b> · semana ${ph.sem} · ${esc(ph.b.fase.toLowerCase())}${ph.reps ? ` · series de ${ph.reps} repeticiones` : ''}${ph.descarga ? '<br>Semana de descarga: la mitad de series y un 10 % menos de peso.' : ''}` : `Tu plan pide <b>${esc(ph.obj.n.toLowerCase())}</b> esta sesión. Si eliges otro objetivo, la sesión no seguirá el plan.`}</div>` : ''; })()}
    <p class="small mut" style="margin:0 0 6px">¿Qué objetivo buscas hoy?</p>${chipsObj(o.id, 'pobj')}
    ${paramsObj(o)}
    <p class="small" style="margin:10px 0;line-height:1.5">${esc(o.d)}</p>
@@ -646,7 +651,7 @@ function vEntrenar() {
   const hayEnt = DE_ENT.length || (VIN.length && miEntrenador());
   if (st.seg === 'ent' && !hayEnt) st.seg = 'vynt';
   const ps = st.seg === 'vynt' ? VYNT_PL : st.seg === 'ent' ? DE_ENT : st.seg === 'test' ? [] : MINE;
-  return `<div class="top"><div><div class="eyebrow">Entrenar</div><h1>Elige rutina</h1></div><div class="row" style="gap:6px"><button class="btn sm" type="button" data-open="objetivos">Objetivos</button><button class="btn sm" type="button" data-open="buscar">Ejercicios</button></div></div>
+  return `<div class="top"><div><div class="eyebrow">Entrenar</div><h1>Elige rutina</h1></div><div class="row" style="gap:6px"><button class="btn sm" type="button" data-verplan="${YO}">Plan</button><button class="btn sm" type="button" data-open="objetivos">Objetivos</button><button class="btn sm" type="button" data-open="buscar">Ejercicios</button></div></div>
   <div class="seg" role="group" aria-label="Rutinas"><button type="button" data-seg="vynt" aria-pressed="${st.seg === 'vynt'}">Rutinas VYNT</button><button type="button" data-seg="mias" aria-pressed="${st.seg === 'mias'}">Mis plantillas</button><button type="button" data-seg="test" aria-pressed="${st.seg === 'test'}">Test de RM</button>${hayEnt ? `<button type="button" data-seg="ent" aria-pressed="${st.seg === 'ent'}">De mi entrenador</button>` : ''}</div>
   ${st.seg === 'test' ? vTestLista() : ''}
   ${st.seg === 'ent' && !ps.length ? vacio('rutinas', 'Sin rutinas asignadas', `${esc(miEntrenador()?.nombre || 'Tu entrenador')} aún no te ha asignado ninguna rutina.`, '', 'margin-bottom:12px') : ''}
@@ -807,8 +812,15 @@ function anadirCalentamiento(it) { const w = (it.sets.find(x => x.tipo === 'E') 
 function startLive(p, oid) {
   if (st.live) { st.pendingStart = p; if (!confirmarDescartar()) return; st.pendingStart = undefined; }
   const o = objDe(oid ?? (p && p.o)), mismo = p && p.o === o.id;
+  const ph = planHoy(), pm = ph && ph.obj.id === o.id ? ph : null; // la sesión sigue el plan si el objetivo es el del bloque
   st.panel = null;
-  st.live = { n: p ? p.n : 'Sesión libre', pl: p ? p.id : null, obj: o.id, t0: Date.now(), items: p ? p.e.map(it => mismo ? itemDe(it.n, it.s, it.r, it.d, o) : itemDe(it.n, o.s, repsObj(o), o.desc, o)) : [] };
+  st.live = { n: p ? p.n : 'Sesión libre', pl: p ? p.id : null, obj: o.id, t0: Date.now(), items: p ? p.e.map(it => pm && pm.reps ? itemDe(it.n, mismo ? it.s : o.s, pm.reps, mismo ? it.d : o.desc, o) : mismo ? itemDe(it.n, it.s, it.r, it.d, o) : itemDe(it.n, o.s, repsObj(o), o.desc, o)) : [],
+    plan: pm ? { n: pm.p.n, sem: pm.sem, fase: pm.b.fase, descarga: pm.descarga, reps: pm.reps } : null };
+  if (pm && pm.descarga) st.live.items.forEach(it => { // descarga: la mitad de series efectivas y un 10 % menos de peso
+    const ef = it.sets.filter(x => x.tipo === 'E'), paso = pasoPeso(it.n);
+    it.sets = ef.slice(0, Math.max(1, Math.ceil(ef.length / 2))).map(x => ({ ...x, w: Math.max(0, Math.round(+x.w * 0.9 / paso) * paso) }));
+    it.prog = null; it.progAplicada = false; // en la descarga no se sube peso
+  });
   if (ME.calentamiento_automatico) { const pg = primerosDeGrupo(st.live.items); st.live.items.forEach((it, i) => { if (pg.has(i)) anadirCalentamiento(it); }); }
   st.sheet = null; guardarLive(); render(); $('scr').scrollTop = 0;
 }
@@ -822,6 +834,7 @@ function vLive() {
   const o = objDe(L.obj), ver = ME.mostrar_sugerencias !== false, pg = primerosDeGrupo(L.items);
   return `<div class="top"><div><div class="eyebrow">En curso · ${el} min · ${esc(o.n)}</div><h1>${esc(L.n)}</h1></div><button class="btn pri sm" type="button" data-finish ${st.busy ? 'disabled' : ''}>${st.busy ? 'Guardando…' : 'Terminar'}</button></div>
   <section class="card cut marcador"><div><div class="small mut">Volumen de la sesión</div><div class="marc">${rueda('livevol', volLive(L))}<small> kg</small></div></div><div style="text-align:right"><div class="small mut">Series</div><div class="marc lima">${rueda('liveser', seriesLive(L))}</div></div></section>
+  ${L.plan ? `<div class="rmbox" style="margin-bottom:12px"><b>Plan · ${esc(L.plan.n)}</b> · semana ${L.plan.sem} · ${esc(L.plan.fase.toLowerCase())}${L.plan.reps ? ` · series de ${L.plan.reps} repeticiones` : ''}${L.plan.descarga ? '<br>Semana de descarga: la mitad de series y un 10 % menos de peso.' : ''}</div>` : ''}
   ${L.items.length ? '' : '<div class="empty" style="margin-bottom:12px">Añade el primer ejercicio para empezar.</div>'}
   ${L.items.map((it, i) => `<section class="card cut"><div class="row between"><button class="back" type="button" data-ex="${esc(it.n)}" style="color:var(--ink);font-size:17px">${esc(it.n)} ›</button><button class="btn sm ghost" type="button" data-rmit="${i}" aria-label="Quitar ${esc(it.n)}">✕</button></div>
    <p class="small mut" style="margin:0 0 2px">Objetivo: ${o.rmin}–${o.rmax} reps · RPE ${o.rpemin}–${o.rpemax} · Descanso ${it.d}s</p>
@@ -1137,6 +1150,245 @@ async function guardarTestRM() {
 /* CORREGIR UNA SESIÓN YA GUARDADA */
 // Solo las mías y ya subidas. Al guardar se borran o actualizan las series; Supabase recalcula
 // el volumen (serie_recalcula_volumen) y los récords y rangos (serie_recalcula_marcas).
+/* PLAN: temporalización hacia un objetivo */
+// Periodización por bloques (Issurin, 2010): mesociclos de 3-5 semanas que concentran una cualidad
+// (acumulación → intensificación → realización), cada uno con una semana de descarga al final.
+// Los programas periodizados mejoran más la fuerza que los no periodizados (Rhea y Alderman, 2004; Williams y col., 2017).
+// El plan es la planificación (PLAN y sus BLOQUES); las sesiones siguen siendo las de siempre y toman el objetivo del bloque.
+let PLANES = [], pd = null; // planes cargados (los míos y los de mis alumnos) y borrador del plan que se está creando
+const objPor = re => OBJ.find(o => re.test(o.n)) || OBJ[0];
+const O_FUERZA = () => objPor(/fuerza/i), O_HIPER = () => objPor(/hipertrofia/i), O_POT = () => objPor(/potencia/i);
+const planActivo = (uid = YO) => PLANES.find(p => p.u === uid && p.estado === 'Activo');
+const dParse = s => new Date(s + 'T00:00:00').getTime();
+const hoy0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const semanasPlan = p => p.bloques.reduce((a, b) => a + b.sem, 0);
+const semanaPlan = (p, t = Date.now()) => Math.floor((t - dParse(p.ini)) / (7 * DAY)) + 1;
+function bloqueEn(p, sem) { // { b, i, k (semana dentro del bloque), descarga }
+  let a = 0;
+  for (let i = 0; i < p.bloques.length; i++) { const b = p.bloques[i]; if (sem <= a + b.sem) { const k = sem - a; return { b, i, k, descarga: b.fase !== 'Test' && b.sem >= 3 && k === b.sem }; } a += b.sem; }
+  return null;
+}
+const FASE_TXT = {
+  'Acumulación': 'Más volumen con cargas moderadas para ganar músculo.',
+  'Intensificación': 'Menos series y más peso: lo ganado se convierte en fuerza.',
+  'Realización': 'Pocas repeticiones muy pesadas: pico de fuerza antes del test.',
+  'Ondulante': 'Cada sesión de la semana cambia de objetivo: hipertrofia, fuerza y potencia.',
+  'Test': 'Semana ligera y test de RM para comprobar si has llegado.'
+};
+async function cargarPlanes() {
+  const ids = [YO, ...misAlumnos().map(v => v.id_alumno)];
+  try {
+    const ps = ok(await sb.from('plan').select('*').in('id_usuario', ids).order('fecha_creacion'));
+    const pid = ps.map(p => p.id_plan);
+    const [bl, ap, mj, as, pf] = pid.length ? (await Promise.all(['bloque', 'apunta_a', 'mejora', 'aspira_a', 'planifica'].map(t => sb.from(t).select('*').in('id_plan', pid)))).map(ok) : [[], [], [], [], []];
+    const de = (rows, id) => rows.find(r => r.id_plan === id);
+    PLANES = ps.map(p => ({
+      id: p.id_plan, n: p.nombre, tipo: p.tipo_meta, v0: p.valor_inicial != null ? +p.valor_inicial : null, meta: p.valor_meta != null ? +p.valor_meta : null,
+      ini: p.fecha_inicio, fin: p.fecha_fin, dias: p.dias_semana, modelo: p.modelo, estado: p.estado, u: p.id_usuario, t: Date.parse(p.fecha_creacion),
+      bloques: bl.filter(b => b.id_plan === p.id_plan).sort((a, b) => a.n_bloque - b.n_bloque).map(b => ({ fase: b.fase, sem: b.semanas, obj: b.id_objetivo })),
+      ex: EXID[de(ap, p.id_plan)?.id_ejercicio]?.n || null, mus: MUSN[de(mj, p.id_plan)?.id_musculo] || null,
+      rango: (() => { const r = de(as, p.id_plan); return r ? R.findIndex(x => x.id === r.id_rango) : null; })(),
+      ent: de(pf, p.id_plan)?.id_usuario || null
+    })).filter(p => p.bloques.length);
+  } catch (e) { console.warn('planes', e); PLANES = []; }
+}
+const sesionesDe = uid => uid === YO ? S : (ALUS[uid]?.full || ALUS[uid]?.ses28 || []);
+function rmActual(uid, n, desde = 0) { // último test con ese ejercicio o, si no, mejor 1RM estimado (Epley) desde una fecha
+  let test = null, best = 0;
+  sesionesDe(uid).forEach(s => {
+    if (s.u !== uid || s.t < desde) return;
+    const xs = s.series.filter(x => x.ex === n && x.tipo === 'E'); if (!xs.length) return;
+    const v = Math.max(...xs.map(x => e1(x.w, x.r)));
+    if (esTest(s) && (!test || s.t >= test.t)) test = { v, t: s.t };
+    best = Math.max(best, v);
+  });
+  return Math.round((desde ? Math.max(best, test ? test.v : 0) : test ? test.v : best) * 10) / 10;
+}
+function rangoMusculo(uid, m) { // orden del rango actual de un músculo
+  if (uid === YO) return ranks(YO).mus[m] || 0;
+  if (!ALUS[uid]) return 0;
+  return conAlumno(uid, sesionesDe(uid), id => ranks(id).mus[m] || 0);
+}
+function generarBloques(tipo, W, modelo, gObj) {
+  const test = tipo === 'Marca' ? 1 : 0, Rs = Math.max(1, W - test), n = Math.max(1, Math.round(Rs / 4));
+  const sizes = Array.from({ length: n }, (_, i) => Math.floor(Rs / n) + (i < Rs % n ? 1 : 0));
+  const fase = i => tipo === 'General' ? (i % 2 ? 'Intensificación' : 'Acumulación')
+    : modelo === 'Ondulante' ? 'Ondulante'
+      : n === 1 ? 'Intensificación' : i === n - 1 ? (n === 2 ? 'Intensificación' : 'Realización') : i === n - 2 && n > 2 ? 'Intensificación'
+        : (i === n - 3 || i % 2 === 0) ? 'Acumulación' : 'Intensificación';
+  const b = sizes.map((s, i) => { const f = fase(i); return { fase: f, sem: s, obj: tipo === 'General' ? gObj : f === 'Acumulación' ? O_HIPER().id : O_FUERZA().id }; });
+  if (test) b.push({ fase: 'Test', sem: 1, obj: O_FUERZA().id });
+  return b;
+}
+function planHoy(uid = YO) { // qué toca hoy según el plan activo: { p, sem, b, k, descarga, obj, reps }
+  const p = planActivo(uid); if (!p) return null;
+  const sem = semanaPlan(p); if (sem < 1 || sem > semanasPlan(p)) return null;
+  const x = bloqueEn(p, sem); if (!x) return null;
+  let obj = objDe(x.b.obj);
+  if (x.b.fase === 'Ondulante') { // periodización ondulante diaria: rota el objetivo con cada sesión de la semana
+    const desde = dParse(p.ini) + (sem - 1) * 7 * DAY, n = S.filter(s => s.u === uid && s.t >= desde && !esTest(s)).length;
+    obj = [O_HIPER(), O_FUERZA(), O_POT()][n % 3];
+  }
+  const reps = x.b.fase === 'Realización' ? Math.max(obj.rmin, Math.min(3, obj.rmax)) : null;
+  return { p, sem, ...x, obj, reps };
+}
+function progresoPlan(p) {
+  const W = semanasPlan(p), sem = Math.min(W, Math.max(1, semanaPlan(p))), ini = dParse(p.ini), fin = ini + W * 7 * DAY;
+  const terminado = Date.now() >= fin, dias = Math.max(0, Math.min(Date.now(), fin) - ini) / DAY;
+  const hechas = sesionesDe(p.u).filter(s => s.u === p.u && s.t >= ini && s.t < fin && !esTest(s)).length;
+  const esperadas = Math.floor(p.dias * dias / 7), adh = esperadas ? hechas / esperadas : 1;
+  const frac = Math.min(1, dias / (W * 7)), r = { W, sem, terminado, hechas, esperadas, adh, frac };
+  const fracRitmo = terminado ? 1 : Math.max(0, sem - 2) / W; // las dos primeras semanas no se exige progreso
+  if (p.tipo === 'Marca' && p.ex) {
+    r.act = Math.max(rmActual(p.u, p.ex, ini), p.v0 || 0);
+    r.cumplida = r.act >= p.meta;
+    // las ganancias de fuerza no son lineales y el pico llega al final: basta con ir al 70 % del ritmo lineal
+    r.ritmo = r.cumplida || !p.v0 || r.act >= p.v0 + (p.meta - p.v0) * fracRitmo * 0.7;
+  } else if (p.tipo === 'Rango' && p.mus) {
+    r.act = rangoMusculo(p.u, p.mus); r.cumplida = r.act >= p.rango; r.ritmo = r.cumplida || adh >= 0.75;
+  } else { r.cumplida = terminado && adh >= 0.75; r.ritmo = adh >= 0.75; }
+  r.bien = r.ritmo && (adh >= 0.75 || esperadas < 2);
+  return r;
+}
+const barraSemanas = (p, sem) => `<div class="plbar" aria-hidden="true">${p.bloques.flatMap(b => Array.from({ length: b.sem }, (_, k) => b.fase !== 'Test' && b.sem >= 3 && k === b.sem - 1 ? 'd' : '')).map((c, i) => `<i class="${i + 1 < sem ? 'h' : i + 1 === sem ? 'a' : ''} ${c}"></i>`).join('')}</div>`;
+const metaTxt = p => p.tipo === 'Marca' ? `${p.ex || 'Marca'} · ${kg(p.meta)}` : p.tipo === 'Rango' ? `${p.mus || 'Músculo'} a ${R[p.rango]?.n || 'un rango más'}` : `${objDe(p.bloques[0]?.obj).n}`;
+function statsPlan(p, r) {
+  const c3 = p.tipo === 'Marca' ? [`${num1(r.act || 0)}`, p.v0 ? 'RM ahora' : 'RM estimado', num1(p.meta), 'meta']
+    : p.tipo === 'Rango' ? [esc(R[r.act]?.n || '—'), 'rango ahora', esc(R[p.rango]?.n || '—'), 'meta']
+      : [`${r.hechas}`, 'sesiones hechas', `${r.esperadas}`, 'previstas hasta hoy'];
+  return `<div class="grid3" style="margin:4px 0 8px"><div class="stat"><b>${c3[0]}</b><span>${c3[1]}</span></div><div class="stat"><b>${c3[2]}</b><span>${c3[3]}</span></div><div class="stat" style="border-left-color:${r.cumplida || r.bien ? 'var(--lima)' : 'var(--oro)'}"><b style="color:${r.cumplida || r.bien ? 'var(--lima)' : 'var(--oro)'}">${r.cumplida ? '★' : r.bien ? '✓' : '!'}</b><span>${r.cumplida ? 'meta lograda' : r.bien ? 'a buen ritmo' : 'vas por detrás'}</span></div></div>`;
+}
+function nombreEnt(id) { return id === YO ? 'ti' : (VIN.find(v => v.id_entrenador === id)?.nombre || 'tu entrenador'); }
+function vPlanCard(p, desdeInicio) { // resumen del plan para Inicio y la ficha del alumno
+  const r = progresoPlan(p), x = !r.terminado && bloqueEn(p, r.sem), ph = p.u === YO && planHoy();
+  const semHechas = sesionesDe(p.u).filter(s => s.u === p.u && !esTest(s) && s.t >= dParse(p.ini) + (r.sem - 1) * 7 * DAY).length;
+  const nota = r.terminado ? (r.cumplida ? '¡Has llegado a la meta! Cierra el plan para empezar otro.' : 'Se ha acabado el plazo. Ciérralo y, si quieres, crea otro con lo aprendido.')
+    : x.b.fase === 'Test' ? (p.ex ? `Semana de test: haz el test de RM de ${esc(p.ex)}.` : 'Última semana: comprueba tu progreso.')
+      : x.descarga ? 'Semana de descarga: la mitad de series y un 10 % menos de peso para recuperarte.'
+        : `Esta semana: <b>${Math.min(semHechas, p.dias)} de ${p.dias}</b> sesiones${ph ? ` · hoy toca <b>${esc(ph.obj.n.toLowerCase())}</b>` : ''}.`;
+  const aviso = !r.terminado && !r.bien && r.esperadas >= 2 ? `<p class="small" style="margin:6px 0 0;color:var(--oro)">${r.adh < 0.75 ? `Llevas ${r.hechas} de ${r.esperadas} sesiones previstas.` : 'Tu RM aún no sube al ritmo previsto.'} Si no llegas, puedes cerrar el plan y crear otro con más tiempo.</p>` : '';
+  return `<section class="card cut" style="border:1px solid var(--lima)"><div class="row between"><span class="eyebrow">${p.u === YO ? (p.ent ? `Plan de ${esc(nombreEnt(p.ent))}` : 'Tu plan') : 'Plan'}</span><span class="small mut">${r.terminado ? 'Terminado' : `Semana ${r.sem} de ${r.W}`}</span></div>
+   <h2 style="margin:4px 0 0">${esc(p.n)}</h2><p class="small mut" style="margin:2px 0 0">Hasta el ${esc(fechaCorta(dParse(p.ini) + r.W * 7 * DAY - DAY))}</p>
+   ${barraSemanas(p, r.terminado ? r.W + 1 : r.sem)}
+   ${x ? `<div class="row between small"><span>Bloque ${x.i + 1} · ${esc(x.b.fase)}</span><span class="mut">${esc(x.b.fase === 'Ondulante' ? 'Objetivo variable' : objDe(x.b.obj).n)}</span></div>` : ''}
+   ${statsPlan(p, r)}
+   <div class="rmbox" style="margin:0">${nota}</div>${aviso}
+   ${desdeInicio ? `<button class="btn full" type="button" data-verplan="${p.u}" style="margin-top:10px">Ver el plan</button>` : ''}</section>`;
+}
+function abrirPlan(uid) { st.planU = uid; pd = null; st.sheet = 'plan'; render(); $('scr').scrollTop = 0; }
+function nuevoPlan(uid) {
+  const fin = new Date(hoy0() + 12 * 7 * DAY);
+  pd = { u: uid, tipo: 'Marca', ex: null, v0: 0, meta: 0, mus: null, rango: null, gobj: O_HIPER().id, fin: ymd(fin), dias: 3, modelo: 'Bloques', bloques: null, err: '' };
+  const ej = ejerciciosTest(); pdEjercicio(ej.includes('Press banca') ? 'Press banca' : ej[0]);
+  pdMusculo('Pecho');
+  st.planU = uid; st.sheet = 'plan'; render(); $('scr').scrollTop = 0;
+}
+function pdEjercicio(n) { pd.ex = n; pd.v0 = rmActual(pd.u, n); pd.meta = pd.v0 ? r25(pd.v0 * 1.1) : 0; pd.bloques = null; }
+function pdMusculo(m) { pd.mus = m; const a = rangoMusculo(pd.u, m); pd.rango = Math.min(R.length - 1, a + 1); pd.bloques = null; }
+const pdSemanas = () => Math.max(4, Math.min(52, Math.round((dParse(pd.fin) - hoy0()) / (7 * DAY))));
+function pdBloques() { if (!pd.bloques) pd.bloques = generarBloques(pd.tipo, pdSemanas(), pd.tipo === 'General' ? 'Bloques' : pd.modelo, pd.gobj); return pd.bloques; }
+function viabilidad() { // orientativa: progreso semanal necesario para llegar a la meta
+  if (pd.tipo !== 'Marca') return '';
+  if (!(pd.meta > 0)) return '<p class="small mut" style="margin:0">Escribe la marca que quieres conseguir.</p>';
+  if (!(pd.v0 > 0)) return '<p class="small mut" style="margin:0">Sin un RM de partida no podemos decirte si es realista. Escríbelo o haz antes un test de RM.</p>';
+  if (pd.meta <= pd.v0) return '<p class="small" style="margin:0;color:var(--oro)">Ya levantas eso: pon una meta por encima de tu RM actual.</p>';
+  const W = semanasPlan({ bloques: pdBloques() }), sube = (pd.meta / pd.v0 - 1) * 100, semana = sube / W;
+  const nivel = semana <= 0.5 ? ['Realista', 'var(--lima)'] : semana <= 1 ? ['Ambicioso, pero posible', 'var(--lima)'] : ['Muy difícil en ese plazo', 'var(--oro)'];
+  const prop = semana > 1 ? Math.min(52, Math.ceil(sube / 0.75) + 1) : 0;
+  return `<p class="small" style="margin:0"><b style="color:${nivel[1]}">${nivel[0]}:</b> +${num1(sube)} % en ${W} semanas (${num1(semana)} % por semana).${prop ? ` Para ir a un ritmo razonable necesitarías unas ${prop} semanas.` : ''}</p>${prop ? `<button class="btn sm" type="button" data-pdprop="${prop}" style="margin-top:6px">Usar ${prop} semanas</button>` : ''}`;
+}
+function vPlanForm() {
+  const uid = pd.u, alu = uid !== YO ? ALUS[uid] : null, bl = pdBloques(), W = semanasPlan({ bloques: bl });
+  const finReal = ymd(new Date(hoy0() + W * 7 * DAY - DAY));
+  const act = pd.tipo === 'Rango' ? rangoMusculo(uid, pd.mus) : 0;
+  const tipos = [['Marca', 'Una marca'], ['Rango', 'Un rango'], ['General', 'Objetivo general']];
+  return `<button class="back" type="button" data-close>← Volver</button><h1 style="margin:6px 0 4px">Nuevo plan${alu ? ` para ${esc(alu.nombre)}` : ''}</h1>
+  <p class="small mut" style="margin:0 0 12px">Elige una meta y una fecha. VYNT reparte el tiempo en bloques y cada sesión tomará el objetivo del bloque en el que estés.</p>
+  <section class="card cut"><h2>¿Qué quieres conseguir?</h2><div class="chips" role="group" aria-label="Tipo de meta">${tipos.map(([k, l]) => `<button class="chip" type="button" data-pdtipo="${k}" aria-pressed="${pd.tipo === k}">${l}</button>`).join('')}</div>
+   ${pd.tipo === 'Marca' ? `<label class="fld"><span class="eyebrow">Ejercicio</span><select class="sel" id="pdex" style="width:100%">${ejerciciosTest().map(n => `<option ${n === pd.ex ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+    <div class="grid2"><label class="fld"><span class="eyebrow">RM ahora (kg)</span><input class="txt" id="pdv0" type="number" inputmode="decimal" min="0" step="0.5" value="${pd.v0 || ''}" placeholder="—"></label><label class="fld"><span class="eyebrow">Meta (kg)</span><input class="txt" id="pdmeta" type="number" inputmode="decimal" min="0" step="0.5" value="${pd.meta || ''}"></label></div>
+    <p class="small mut" style="margin:-4px 0 0">${pd.v0 ? 'El RM sale de tu último test o de tus series (Epley). Puedes cambiarlo.' : 'Sin datos de este ejercicio: escribe tu RM o haz un test antes.'}</p>`
+    : pd.tipo === 'Rango' ? `<label class="fld"><span class="eyebrow">Músculo</span><select class="sel" id="pdmus" style="width:100%">${MUS.map(m => `<option ${m === pd.mus ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></label>
+    <p class="small" style="margin:0 0 8px">Ahora: ${rk(act)}</p>
+    ${act >= R.length - 1 ? '<p class="small" style="margin:0;color:var(--oro)">Ya tiene el rango más alto. Elige otro músculo.</p>' : `<label class="fld"><span class="eyebrow">Rango que quieres alcanzar</span><select class="sel" id="pdrango" style="width:100%">${R.map((x, i) => i > act ? `<option value="${i}" ${i === pd.rango ? 'selected' : ''}>${esc(x.n)}</option>` : '').join('')}</select></label>`}`
+      : `<p class="small mut" style="margin:0 0 6px">Objetivo del plan</p>${chipsObj(pd.gobj, 'pdobj')}<p class="small mut" style="margin:0">Se mide por las sesiones que haces frente a las previstas.</p>`}
+  </section>
+  <section class="card cut"><h2>Plazo</h2><div class="grid2"><label class="fld"><span class="eyebrow">Fecha de fin</span><input class="txt" id="pdfin" type="date" value="${esc(pd.fin)}" min="${ymd(new Date(hoy0() + 28 * DAY))}" max="${ymd(new Date(hoy0() + 364 * DAY))}"></label>
+   <label class="fld"><span class="eyebrow">Días por semana</span><select class="sel" id="pddias" style="width:100%">${[1, 2, 3, 4, 5, 6, 7].map(n => `<option ${n === pd.dias ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+   <div id="pdviab">${viabilidad()}</div></section>
+  ${pd.tipo !== 'General' ? `<section class="card cut"><h2>Cómo organizarlo</h2><div class="chips" role="group" aria-label="Modelo">${[['Bloques', 'Por bloques · recomendado'], ['Ondulante', 'Ondulante']].map(([k, l]) => `<button class="chip" type="button" data-pdmod="${k}" aria-pressed="${pd.modelo === k}">${l}</button>`).join('')}</div>
+   <p class="small mut" style="margin:0">${pd.modelo === 'Bloques' ? 'Un objetivo por bloque: primero hipertrofia, luego fuerza y al final el pico.' : 'Cada sesión de la semana cambia de objetivo (hipertrofia, fuerza, potencia). Va bien si te aburre repetir.'}</p></section>` : ''}
+  <section class="card cut"><div class="row between"><h2 style="margin:0">Tus bloques</h2><span class="small mut">${W} semanas · hasta el ${esc(fechaCorta(dParse(finReal)))}</span></div>
+   <p class="small mut" style="margin:4px 0 8px">Puedes alargar o acortar cada bloque entre 3 y 6 semanas. La última semana de cada uno es de descarga.</p>
+   ${bl.map((b, i) => `<div class="plblq"><div class="row between"><b>${i + 1} · ${esc(b.fase)}</b><span class="small mut">${esc(b.fase === 'Ondulante' ? 'Hipertrofia, fuerza y potencia' : objDe(b.obj).n)}</span></div>
+    <div class="row between" style="gap:8px"><span class="small mut grow">${esc(FASE_TXT[b.fase])}</span>${b.fase === 'Test' ? '<span class="small">1 sem.</span>' : `<span class="row" style="gap:4px;flex:none"><button class="btn sm" type="button" data-pdsem="${i}:-1" aria-label="Una semana menos en el bloque ${i + 1}" ${b.sem <= 3 ? 'disabled' : ''}>−</button><b style="min-width:42px;text-align:center">${b.sem} sem.</b><button class="btn sm" type="button" data-pdsem="${i}:1" aria-label="Una semana más en el bloque ${i + 1}" ${b.sem >= 6 || W >= 52 ? 'disabled' : ''}>+</button></span>`}</div></div>`).join('')}
+   <button class="ayuda" type="button" data-porque="plan" style="margin-top:8px">¿Por qué así?</button></section>
+  <p class="msg e" id="pdmsg">${esc(pd.err || '')}</p>
+  <button class="btn pri full" type="button" data-guardaplan ${st.busy ? 'disabled' : ''}>${st.busy ? 'Guardando…' : alu ? `Asignar plan a ${esc(alu.nombre)}` : 'Crear plan'}</button>`;
+}
+function vPlan() {
+  if (pd) return vPlanForm();
+  const uid = st.planU || YO, alu = uid !== YO ? ALUS[uid] : null, p = planActivo(uid);
+  const viejos = PLANES.filter(x => x.u === uid && x.estado !== 'Activo').sort((a, b) => b.t - a.t);
+  const puedeEditar = p && (p.u === YO || p.ent === YO);
+  const r = p && progresoPlan(p);
+  return `<button class="back" type="button" data-close>← Volver</button><h1 style="margin:6px 0 10px">${alu ? `Plan de ${esc(alu.nombre)}` : 'Tu plan'}</h1>
+  ${p ? vPlanCard(p) : vacio('rutinas', alu ? 'Sin plan activo' : 'Aún no tienes un plan', alu ? `Crea un plan para ${esc(alu.nombre)}: una meta, una fecha y los bloques para llegar.` : 'Elige una meta (una marca, un rango o un objetivo general) y una fecha. VYNT reparte el tiempo en bloques.', `<button class="btn pri" type="button" data-nuevoplan="${uid}">Crear plan</button>`, 'margin-bottom:12px')}
+  ${p ? `<section class="card cut"><h2>Bloques</h2>${p.bloques.map((b, i) => { let a = 0; for (let j = 0; j < i; j++) a += p.bloques[j].sem; const o = objDe(b.obj); return `<div class="plblq${!r.terminado && r.sem > a && r.sem <= a + b.sem ? ' act' : ''}"><div class="row between"><b>${i + 1} · ${esc(b.fase)}</b><span class="small mut">${b.fase === 'Ondulante' ? 'Variable' : `${esc(o.n)} · ${o.pmin}–${o.pmax} %`}</span></div>
+    <div class="plsem">${Array.from({ length: b.sem }, (_, k) => `<span class="${b.fase !== 'Test' && b.sem >= 3 && k === b.sem - 1 ? 'd' : ''}${!r.terminado && r.sem === a + k + 1 ? ' a' : ''}">S${a + k + 1}</span>`).join('')}</div><span class="small mut">${esc(FASE_TXT[b.fase])}</span></div>`; }).join('')}
+   <button class="ayuda" type="button" data-porque="plan" style="margin-top:8px">¿Por qué por bloques?</button></section>
+   ${p.u === YO && p.ex && bloqueEn(p, r.sem)?.b.fase === 'Test' && !r.terminado ? `<button class="btn pri full" type="button" data-plantest style="margin-bottom:10px">Hacer el test de RM de ${esc(p.ex)}</button>` : ''}
+   ${puedeEditar ? (r.terminado ? `<div class="grid2" style="margin-bottom:10px"><button class="btn pri" type="button" data-cierraplan="Cumplido">Meta cumplida</button><button class="btn" type="button" data-cierraplan="No cumplido">No llegué</button></div>` : `<button class="btn ghost full" type="button" data-cierraplan="Cancelado" style="color:var(--rojo)">Dejar este plan</button>`)
+      : '<p class="small mut">Este plan lo ha creado tu alumno: solo él puede cambiarlo.</p>'}` : ''}
+  ${viejos.length ? `<section class="card"><h2>Planes anteriores</h2><div class="list">${viejos.map(x => `<div class="item"><span class="grow"><h3>${esc(x.n)}</h3><span class="small mut">${esc(fechaCorta(dParse(x.ini)))} – ${esc(fechaCorta(dParse(x.fin)))}</span></span><span class="tag ${x.estado === 'Cumplido' ? 'objtag' : ''}">${esc(x.estado)}</span></div>`).join('')}</div></section>` : ''}`;
+}
+async function guardarPlan() {
+  if (sinRed() || st.busy) return;
+  const bl = pdBloques(), W = semanasPlan({ bloques: bl }), u = pd.u, falla = t => { pd.err = t; render(); };
+  if (planActivo(u)) return falla('Ya hay un plan activo. Déjalo antes de crear otro.');
+  let nombre;
+  if (pd.tipo === 'Marca') {
+    if (!pd.ex || !(pd.meta > 0)) return falla('Elige el ejercicio y la marca que quieres conseguir.');
+    if (pd.v0 > 0 && pd.meta <= pd.v0) return falla('La meta tiene que ser mayor que tu RM actual.');
+    nombre = `${pd.ex} ${num1(pd.meta)} kg`;
+  } else if (pd.tipo === 'Rango') {
+    if (!pd.mus || pd.rango == null || pd.rango <= rangoMusculo(u, pd.mus)) return falla('Elige un rango por encima del actual.');
+    nombre = `${pd.mus} a ${R[pd.rango].n}`;
+  } else nombre = `${objDe(pd.gobj).n} · ${W} semanas`;
+  const id = crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+  const ini = new Date(hoy0()), fin = new Date(hoy0() + W * 7 * DAY - DAY);
+  st.busy = true; pd.err = ''; render();
+  try {
+    ok(await sb.from('plan').insert({ id_plan: id, nombre: nombre.slice(0, 80), tipo_meta: pd.tipo, valor_inicial: pd.tipo === 'Marca' && pd.v0 > 0 ? pd.v0 : null, valor_meta: pd.tipo === 'Marca' ? pd.meta : null, fecha_inicio: ymd(ini), fecha_fin: ymd(fin), dias_semana: pd.dias, modelo: pd.tipo === 'General' ? 'Bloques' : pd.modelo, estado: 'Activo', id_usuario: u }));
+    try {
+      if (u !== YO) ok(await sb.from('planifica').insert({ id_plan: id, id_usuario: YO }));
+      ok(await sb.from('bloque').insert(bl.map((b, i) => ({ id_plan: id, n_bloque: i + 1, fase: b.fase, semanas: b.sem, id_objetivo: b.obj }))));
+      if (pd.tipo === 'Marca') ok(await sb.from('apunta_a').insert({ id_plan: id, id_ejercicio: EX[pd.ex].id }));
+      if (pd.tipo === 'Rango') { ok(await sb.from('mejora').insert({ id_plan: id, id_musculo: MUSID[pd.mus] })); ok(await sb.from('aspira_a').insert({ id_plan: id, id_rango: R[pd.rango].id })); }
+    } catch (e) { await sb.from('plan').delete().eq('id_plan', id); throw e; }
+    await cargarPlanes();
+    st.busy = false; pd = null; vibrar('record'); toast(u === YO ? 'Plan creado. ¡A por ello!' : 'Plan asignado'); render(); $('scr').scrollTop = 0;
+  } catch (e) {
+    console.warn(e); st.busy = false;
+    falla(e && e.code === '23505' ? 'Ya hay un plan activo. Déjalo antes de crear otro.' : 'No se pudo guardar el plan. Inténtalo otra vez.');
+  }
+}
+async function cerrarPlan(estado) {
+  const p = planActivo(st.planU || YO); if (!p || sinRed()) return;
+  const { error } = await sb.from('plan').update({ estado }).eq('id_plan', p.id);
+  if (error) { toast('No se pudo guardar.'); return; }
+  p.estado = estado; toast(estado === 'Cumplido' ? '¡Enhorabuena! Plan cumplido' : estado === 'Cancelado' ? 'Has dejado el plan' : 'Plan cerrado'); if (estado === 'Cumplido') vibrar('rango'); render();
+}
+function panelPlanPorque() {
+  return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
+   <div class="eyebrow">La ciencia detrás</div><h2 id="pt" style="margin:2px 0 12px">Periodización por bloques</h2>
+   <p class="small" style="line-height:1.5;margin:0 0 8px">Entrenar siempre igual deja de funcionar. <b>Periodizar</b> es ordenar el entrenamiento en el tiempo para llegar al máximo en una fecha. Los programas periodizados consiguen más fuerza que los no periodizados.</p>
+   <p class="small" style="line-height:1.5;margin:0 0 8px">Cada <b>bloque</b> (mesociclo) dura 3–6 semanas y se centra en una cualidad: <b>acumulación</b> (hipertrofia, más volumen), <b>intensificación</b> (fuerza, más carga) y <b>realización</b> (pico con pocas repeticiones). La última semana de cada bloque es de <b>descarga</b>: menos series y menos peso para recuperarte y asimilar el trabajo.</p>
+   <p class="small" style="line-height:1.5;margin:0 0 8px">En el modelo <b>ondulante</b> el objetivo cambia de una sesión a otra dentro de la misma semana. Los dos funcionan; el de bloques es más fácil de seguir.</p>
+   <p class="small mut" style="margin:0 0 14px">Fuentes: Issurin (2010). New horizons for the methodology and physiology of training periodization. Sports Med, 40(3), 189-206 · Rhea y Alderman (2004). A meta-analysis of periodized versus nonperiodized strength and power training programs. Res Q Exerc Sport, 75(4), 413-422 · Williams y col. (2017). Comparison of periodized and non-periodized resistance training on maximal strength: a meta-analysis. Sports Med, 47(10), 2083-2100.</p>
+   <button class="btn full" type="button" data-cerrarpanel>Entendido</button></div>`;
+}
+
 let ed = null;
 const ICO_PAPELERA = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 5h14M8 5V3h4v2M5 5l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="miter"/></svg>';
 function abrirSesion(id) {
@@ -1366,7 +1618,8 @@ async function exportarDatos(btn) {
       plantillas: plantillas.map(p => ({ ...p, ejercicios: incl.filter(i => i.id_plantilla === p.id_plantilla).map(i => ({ ...i, ejercicio: EXID[i.id_ejercicio]?.n })) })),
       sesiones: sesiones.map(s => ({ ...s, series: series.filter(x => x.id_sesion === s.id_sesion).map(x => ({ ...x, ejercicio: EXID[x.id_ejercicio]?.n })) })),
       amistades, me_gusta_dados: megusta, logros: logros.map(l => ({ ...l, logro: LOGROS.find(x => x.id === l.id_logro)?.n })),
-      mejores_marcas: marcas.map(m => ({ ...m, ejercicio: EXID[m.id_ejercicio]?.n })), marcas_por_musculo: marcasMusculo };
+      mejores_marcas: marcas.map(m => ({ ...m, ejercicio: EXID[m.id_ejercicio]?.n })), marcas_por_musculo: marcasMusculo,
+      planes: PLANES.filter(p => p.u === YO).map(p => ({ nombre: p.n, tipo_meta: p.tipo, valor_inicial: p.v0, valor_meta: p.meta, ejercicio: p.ex, musculo: p.mus, rango_meta: p.rango != null ? R[p.rango]?.n : null, fecha_inicio: p.ini, fecha_fin: p.fin, dias_semana: p.dias, modelo: p.modelo, estado: p.estado, creado_por_entrenador: !!p.ent, bloques: p.bloques.map((b, i) => ({ n: i + 1, fase: b.fase, semanas: b.sem, objetivo: objDe(b.obj).n })) })) };
     const url = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a'); a.href = url; a.download = `vynt-mis-datos-${ymd(new Date())}.json`; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000); toast('Datos descargados');
@@ -1859,6 +2112,7 @@ function vAlumno(id) {
   <h1 style="margin:6px 0 8px">${esc(a.nombre)}</h1><div style="margin-bottom:10px"><span class="tag objtag">Tu alumno desde el ${esc(fechaCorta(v.fecha_alta))}</span><span class="tag">${v.permiso_datos_fisicos ? 'Ves su peso y su edad' : 'Sin acceso a su peso y su edad'}</span></div>
   ${a.cargando && !a.full ? esqueleto(2, true) : ''}
   ${html}
+  ${(() => { const p = planActivo(id); return p ? vPlanCard(p) + `<button class="btn full" type="button" data-verplan="${id}" style="margin:-4px 0 12px">Ver el plan de ${esc(a.nombre)}</button>` : `<section class="card cut"><h2>Plan</h2><p class="small mut" style="margin:0 0 10px">${esc(a.nombre)} no tiene ningún plan activo. Crea uno con una meta, una fecha y los bloques para llegar.</p><button class="btn full" type="button" data-nuevoplan="${id}">+ Crear plan para ${esc(a.nombre)}</button></section>`; })()}
   <section class="card cut"><h2>Rutinas asignadas</h2>
    ${ASIG.filter(p => p.al === id).length ? `<div class="list">${ASIG.filter(p => p.al === id).map(p => { const veces = (a.full || a.ses28 || []).filter(s => s.pl === p.id).length; return `<div class="item"><span class="grow"><h3>${esc(p.n)}</h3><span class="small mut">${esc(objDe(p.o).n)} · ${p.e.length} ejercicios · ${veces ? `hecha ${veces} ${veces === 1 ? 'vez' : 'veces'}` : 'aún sin hacer'}</span></span><button class="btn sm" type="button" data-editasig="${p.id}">Editar</button><button class="btn sm ghost papelera" type="button" data-borrapl="${p.id}" aria-label="Borrar la rutina ${esc(p.n)}">${ICO_PAPELERA}</button></div>`; }).join('')}</div>` : '<p class="small mut" style="margin:0 0 4px">Aún no le has asignado ninguna rutina.</p>'}
    <button class="btn full" type="button" data-nuevaasig="${id}" style="margin-top:10px">+ Nueva rutina para ${esc(a.nombre)}</button></section>
@@ -2098,7 +2352,7 @@ function render() {
   nav();
   if (st.onb) { $('tabs').hidden = true; $('scr').innerHTML = vOnb(); document.querySelectorAll('.rest,.celeb,.livebar').forEach(x => x.remove()); document.querySelectorAll('.velo,.hoja').forEach(x => x.remove()); if (st.panel) { $('app').insertAdjacentHTML('beforeend', vPanel()); const h = $('hoja'); if (h) swipeCerrar(h); } return; }
   let h;
-  if (st.sheet) h = { ficha: () => vFicha(st.exn), buscar: vBuscar, crear: vCrear, ejform: vEjForm, alumno: () => vAlumno(st.alu), perfil: vPerfil, objetivos: vObjetivos, sesion: vSesion, test: vTest }[st.sheet]();
+  if (st.sheet) h = { ficha: () => vFicha(st.exn), buscar: vBuscar, crear: vCrear, ejform: vEjForm, alumno: () => vAlumno(st.alu), perfil: vPerfil, objetivos: vObjetivos, sesion: vSesion, test: vTest, plan: vPlan }[st.sheet]();
   else if (st.live && (st.tab === 'entrenar' || st.liveFocus)) h = vLive();
   else h = { inicio: vInicio, entrenar: vEntrenar, rangos: vRangos, registro: vRegistro, amigos: vAmigos }[st.tab]();
   $('scr').innerHTML = h; if (nuevaPantalla) $('scr').scrollTop = 0;
@@ -2125,7 +2379,7 @@ function render() {
 // Al entrar en una pantalla secundaria se guarda una «foto» de la anterior (su HTML y su scroll):
 // es lo que asoma por debajo mientras arrastras. Al soltar se vuelve con el mismo botón «← Volver».
 let debajo = {}, sinAnimar = false;
-const GESTO_EN = ['ficha', 'buscar', 'objetivos', 'perfil', 'alumno', 'sesion']; // no en el editor ni en la sesión: no se pierde nada sin querer
+const GESTO_EN = ['ficha', 'buscar', 'objetivos', 'perfil', 'alumno', 'sesion', 'plan']; // no en el editor ni en la sesión: no se pierde nada sin querer
 function fotoAnterior() {
   const nueva = vistaActual(), vieja = vistaAnt, scr = $('scr');
   if (!nueva.startsWith('hoja:')) { debajo = {}; return; }
@@ -2412,6 +2666,19 @@ document.addEventListener('click', async ev => {
   if (d.tstguardar !== undefined) { guardarTestRM(); return; }
   if (d.close !== undefined && st.sheet === 'test' && tst && tst.fase === 'hacer' && !tst.guardando) { st.pregunta = { t: '¿Dejar el test?', d: 'No se guardará nada de este test.', no: 'Seguir con el test', si: 'Dejarlo', fn: () => { tst = null; st.sheet = null; render(); } }; render(); return; }
   if (d.quien) { st.panel = { tipo: 'likes', id: +d.quien }; render(); return; }
+  if (d.verplan) { abrirPlan(d.verplan); return; }
+  if (d.nuevoplan) { if (planActivo(d.nuevoplan)) { abrirPlan(d.nuevoplan); return; } st.planVuelta = st.sheet === 'plan' ? 'detalle' : null; nuevoPlan(d.nuevoplan); return; }
+  if (pd && st.sheet === 'plan') {
+    const y = $('scr').scrollTop, re = () => { render(); $('scr').scrollTop = y; };
+    if (d.pdtipo) { pd.tipo = d.pdtipo; pd.bloques = null; pd.err = ''; re(); return; }
+    if (d.pdmod) { pd.modelo = d.pdmod; pd.bloques = null; re(); return; }
+    if (d.pdobj) { pd.gobj = +d.pdobj; pd.bloques = null; re(); return; }
+    if (d.pdprop) { pd.fin = ymd(new Date(hoy0() + +d.pdprop * 7 * DAY)); pd.bloques = null; re(); return; }
+    if (d.pdsem) { const [i, k] = d.pdsem.split(':').map(Number), b = pdBloques()[i]; b.sem = Math.max(3, Math.min(6, b.sem + k)); pd.fin = ymd(new Date(hoy0() + semanasPlan({ bloques: pd.bloques }) * 7 * DAY)); re(); return; }
+    if (d.guardaplan !== undefined) { guardarPlan(); return; }
+  }
+  if (d.cierraplan) { const e = d.cierraplan; if (e === 'Cancelado') { st.pregunta = { t: '¿Dejar este plan?', d: 'Se guardará como no terminado y tus sesiones dejarán de seguirlo. Las sesiones hechas no se borran.', no: 'Seguir con el plan', si: 'Dejarlo', fn: () => cerrarPlan('Cancelado') }; render(); return; } cerrarPlan(e); return; }
+  if (d.plantest !== undefined) { const p = planActivo(); if (p && p.ex) nuevoTest(p.ex); return; }
   if (d.verses) { abrirSesion(+d.verses); return; }
   if (d.edser) { ed.abierta = ed.abierta === d.edser ? null : d.edser; render(); return; }
   if (d.edaj) { const [i, j, sg] = d.edaj.split(':').map(Number), x = ed.items[i].sets[j]; x.w = Math.max(0, Math.round((x.w + sg * pasoPeso(ed.items[i].ex)) * 100) / 100); vibrar('ajuste'); render(); return; }
@@ -2421,6 +2688,11 @@ document.addEventListener('click', async ev => {
   if (d.borrapl) { preguntaBorrarPlantilla(+d.borrapl); return; }
   if (d.preg) { const p = st.pregunta; st.pregunta = null; if (d.preg === 'si' && p && p.fn) { p.fn(); return; } render(); return; }
   if (d.close !== undefined && st.sheet === 'sesion' && edCambios()) { st.pregunta = { t: '¿Descartar los cambios?', d: 'Has corregido o quitado series sin guardar.', no: 'Seguir editando', si: 'Descartar', fn: () => { ed = null; st.sheet = null; render(); } }; render(); return; }
+  if (d.close !== undefined && st.sheet === 'plan') {
+    if (pd) { pd = null; if (st.planVuelta === 'detalle') { render(); return; } }
+    if (st.planU && st.planU !== YO && ALUS[st.planU]) { st.alu = st.planU; st.sheet = 'alumno'; render(); return; }
+    st.sheet = null; render(); return;
+  }
   if (d.close !== undefined) { if (st.sheet === 'ficha' && st.prevSheet) { st.sheet = st.prevSheet; st.prevSheet = null; } else if (st.sheet === 'buscar' && bq.pick === 'plant') { st.sheet = 'crear'; bq.pick = null; } else if (st.sheet === 'crear' && draft && draft.al) { st.alu = draft.al; st.sheet = 'alumno'; } else { st.sheet = null; bq.pick = null; } render(); return; }
   if (d.seg) { st.seg = d.seg; render(); return; }
   if (d.open === 'buscar') { bq.pick = null; st.prevSheet = null; st.sheet = 'buscar'; render(); return; }
@@ -2448,8 +2720,8 @@ document.addEventListener('click', async ev => {
     if (error) { toast(error.code === '23503' ? (draft.al ? 'Tu alumno ya la ha usado: no se puede borrar, pero puedes editarla.' : 'No se puede borrar: ya tiene sesiones registradas.') : 'No se pudo borrar.'); return; }
     await recargarPlantillas(); if (draft.al) { st.alu = draft.al; st.sheet = 'alumno'; } else st.sheet = null; toast('Plantilla borrada'); render(); return;
   }
-  if (d.start) { const [k, i] = d.start.split(':'); const p = k === 'vynt' ? VYNT_PL[+i] : k === 'ent' ? DE_ENT[+i] : MINE[+i]; st.panel = { tipo: 'empezar', p, o: p.o }; render(); return; }
-  if (d.libre !== undefined) { st.panel = { tipo: 'empezar', p: null, o: objDe().id }; render(); return; }
+  if (d.start) { const [k, i] = d.start.split(':'); const p = k === 'vynt' ? VYNT_PL[+i] : k === 'ent' ? DE_ENT[+i] : MINE[+i]; const ph = planHoy(); st.panel = { tipo: 'empezar', p, o: ph ? ph.obj.id : p.o }; render(); return; }
+  if (d.libre !== undefined) { const ph = planHoy(); st.panel = { tipo: 'empezar', p: null, o: ph ? ph.obj.id : objDe().id }; render(); return; }
   if (d.tipo) { const [i, j] = ij(d.tipo); const s = st.live.items[i].sets[j]; s.tipo = s.tipo === 'C' ? 'E' : 'C'; render(); return; }
   if (d.addset !== undefined) { const it = st.live.items[+d.addset]; const l = it.sets[it.sets.length - 1] || { w: 0, r: 10 }; it.sets.push({ w: l.w, r: l.r, tipo: 'E', rpe: '', done: false }); render(); return; }
   if (d.deshacer !== undefined) { const f = deshacerFn; deshacerFn = null; document.querySelectorAll('.toast').forEach(x => x.remove()); if (f) { f(); render(); } return; }
@@ -2502,6 +2774,7 @@ document.addEventListener('input', ev => {
   if (d.ew) { const [i, j] = ij(d.ew); ed.items[i].sets[j].w = Math.max(0, +String(t.value).replace(',', '.') || 0); marcaCambio(); return; }
   if (d.er) { const [i, j] = ij(d.er); ed.items[i].sets[j].r = Math.max(1, Math.min(100, Math.round(+t.value) || 1)); marcaCambio(); return; }
   if (d.w) { const [i, j] = ij(d.w); st.live.items[i].sets[j].w = Math.max(0, +String(t.value).replace(',', '.') || 0); guardarLive(); pintaPct(i, j); return; }
+  if (t.id === 'pdv0' || t.id === 'pdmeta') { pd[t.id === 'pdv0' ? 'v0' : 'meta'] = Math.max(0, +String(t.value).replace(',', '.') || 0); pd.err = ''; const v = $('pdviab'); if (v) v.innerHTML = viabilidad(); return; }
   if (d.tstw !== undefined) { tst.w = Math.max(0, +String(t.value).replace(',', '.') || 0); pintaTest(); return; }
   if (d.tstr !== undefined) { tst.r = Math.max(1, Math.round(+t.value) || 1); pintaTest(); return; }
   if (d.tstref !== undefined) { tst.ref = Math.max(0, +String(t.value).replace(',', '.') || 0); pintaCal(); return; }
@@ -2513,6 +2786,12 @@ document.addEventListener('change', ev => {
   const t = ev.target, d = t.dataset;
   if (d.vibra !== undefined) { lsSet(VIB_KEY, t.checked); if (t.checked) vibrar('record'); return; }
   if (d.tstex !== undefined && tst) { tst.ex = t.value; render(); return; }
+  if (pd && ['pdex', 'pdmus', 'pdrango', 'pdfin', 'pddias'].includes(t.id)) {
+    const y = $('scr').scrollTop;
+    if (t.id === 'pdex') pdEjercicio(t.value); else if (t.id === 'pdmus') pdMusculo(t.value); else if (t.id === 'pdrango') pd.rango = +t.value;
+    else if (t.id === 'pddias') pd.dias = +t.value; else if (t.value) { pd.fin = t.value; pd.bloques = null; }
+    pd.err = ''; render(); $('scr').scrollTop = y; return;
+  }
   if (t.name === 'ejbase' && st.sheet === 'ejform' && ejd) { leerFormEj(); const y = $('scr').scrollTop; render(); $('scr').scrollTop = y; return; }
   if (t.id === 'esentrenador') {
     if (!t.checked && (misAlumnos().length || invitacionesEnviadas().length)) { t.checked = true; st.panel = { tipo: 'dejarentrenar' }; render(); return; }
