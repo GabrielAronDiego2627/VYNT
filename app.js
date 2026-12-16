@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
-import { FORMAS } from './formas.js?v=52';
+import { FORMAS } from './formas.js?v=53';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -154,6 +154,7 @@ async function cargarUsuario() {
 
 /* rangos */
 // Los mínimos de EXIGE son los de una persona de referencia (hombre 80 kg, mujer 65 kg, 23-40 años).
+// Salen de los estándares de toda la comunidad de Strength Level (strengthlevel.com): Amateur…Pro = Beginner…Elite; VYNT = Pro × 1,2.
 // Cada marca se pasa a peso equivalente de referencia: escalado alométrico (exponente 0,67) y coeficiente de edad.
 // Es el mismo cálculo que hacen las vistas de Supabase.
 function umbrales(ex, g) { return g === 'Mujer' ? ex.um : ex.uh; }
@@ -581,10 +582,10 @@ function vPanel() {
     return `<div class="velo" data-cerrarpanel></div><div class="hoja cut" role="dialog" aria-modal="true" aria-labelledby="pt" id="hoja"><span class="asa" aria-hidden="true"></span>
    <div class="eyebrow">La ciencia detrás</div><h2 id="pt" style="margin:2px 0 12px">Cómo se calculan los rangos</h2>
    <p class="small" style="line-height:1.55;margin:0 0 10px"><b>1. Tu 1RM estimado.</b> De cada serie efectiva se estima el peso que podrías levantar una vez con la fórmula de <b>Epley</b>: peso × (1 + repeticiones / 30). Como solo es fiable hasta unas <b>10 repeticiones</b> (Reynolds y col., 2006), una serie más larga cuenta como si fuera de 10: sabes que puedes hacer al menos 10 con ese peso.</p>
-   <p class="small" style="line-height:1.55;margin:0 0 10px"><b>2. Ajustado a ti.</b> Cada rango tiene un peso mínimo para hombre y otro para mujer, pensado para una persona de referencia (80 kg o 65 kg, de 23 a 40 años). Tu marca se pasa a esa persona: por el peso corporal con <b>escalado alométrico</b> (peso de referencia / tu peso)<sup>0,67</sup>, porque la fuerza crece más despacio que la masa (Jaric, 2002), y por la edad con coeficientes del tipo de los que usa el powerlifting para júnior y máster (Foster y McCulloch).</p>
+   <p class="small" style="line-height:1.55;margin:0 0 10px"><b>2. Ajustado a ti.</b> Cada rango tiene un peso mínimo para hombre y otro para mujer, pensado para una persona de referencia (80 kg o 65 kg, de 23 a 40 años). Salen de los <b>estándares de fuerza de Strength Level</b>, calculados con millones de levantamientos de sus usuarios: Amateur, Intermedio, Avanzado, Atleta y Pro son sus niveles Beginner, Novice, Intermediate, Advanced y Elite (más fuerte que el 5, 20, 50, 80 y 95 % de quienes registran ese ejercicio), y VYNT es un nivel más, Pro × 1,2. Press banca, sentadilla y peso muerto los usan tal cual; el resto de ejercicios, escalados según su dificultad. Tu marca se pasa a esa persona: por el peso corporal con <b>escalado alométrico</b> (peso de referencia / tu peso)<sup>0,67</sup>, porque la fuerza crece más despacio que la masa (Jaric, 2002), y por la edad con coeficientes del tipo de los que usa el powerlifting para júnior y máster (Foster y McCulloch).</p>
    <p class="small" style="line-height:1.55;margin:0 0 10px"><b>3. Del ejercicio al músculo.</b> El rango de un músculo es el mejor de los ejercicios en los que es el principal. El de un grupo muscular es la media de sus músculos, y tu nivel general, la media de los grupos.</p>
    <p class="small" style="line-height:1.55;margin:0 0 10px"><b>Y los kilos movidos.</b> El volumen de una sesión suma (peso + parte de tu peso corporal que mueves) × repeticiones. En los ejercicios con el propio cuerpo esa parte sale de estudios: un 64 % en las flexiones (Ebben y col., 2011) o un 95 % en dominadas y fondos (masa de los segmentos que se mueven; de Leva, 1996).</p>
-   <p class="small mut" style="margin:0 0 14px">Fuentes: Epley (1985) · Reynolds, Gordon y Robergs (2006), J Strength Cond Res 20(3):584-92 · Jaric (2002), Sports Med 32(10):615-31 · Ebben y col. (2011), J Strength Cond Res 25(10):2891-4 · de Leva (1996), J Biomech 29(9):1223-30.</p>
+   <p class="small mut" style="margin:0 0 14px">Fuentes: Strength Level, estándares de fuerza de la comunidad (strengthlevel.com, consultado en diciembre de 2026) · Epley (1985) · Reynolds, Gordon y Robergs (2006), J Strength Cond Res 20(3):584-92 · Jaric (2002), Sports Med 32(10):615-31 · Ebben y col. (2011), J Strength Cond Res 25(10):2891-4 · de Leva (1996), J Biomech 29(9):1223-30.</p>
    <button class="btn full" type="button" data-cerrarpanel>Entendido</button></div>`;
   }
   if (p.tipo === 'porque' && p.que === 'volumen') {
