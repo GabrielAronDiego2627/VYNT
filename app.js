@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
-import { FORMAS } from './formas.js?v=50';
+import { FORMAS } from './formas.js?v=51';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -837,6 +837,7 @@ function vLive() {
   ${L.plan ? `<div class="rmbox" style="margin-bottom:12px"><b>Plan · ${esc(L.plan.n)}</b> · semana ${L.plan.sem} · ${esc(L.plan.fase.toLowerCase())}${L.plan.reps ? ` · series de ${L.plan.reps} repeticiones` : ''}${L.plan.descarga ? '<br>Semana de descarga: la mitad de series y un 10 % menos de peso.' : ''}</div>` : ''}
   ${L.items.length ? '' : '<div class="empty" style="margin-bottom:12px">Añade el primer ejercicio para empezar.</div>'}
   ${L.items.map((it, i) => `<section class="card cut"><div class="row between"><button class="back" type="button" data-ex="${esc(it.n)}" style="color:var(--ink);font-size:17px">${esc(it.n)} ›</button><button class="btn sm ghost" type="button" data-rmit="${i}" aria-label="Quitar ${esc(it.n)}">✕</button></div>
+    <button class="ayuda comohacer" type="button" data-ex="${esc(it.n)}" aria-label="Ver cómo se hace ${esc(it.n)}: fotos, músculos y ficha técnica">Ver cómo se hace ›</button>
    <p class="small mut" style="margin:0 0 2px">Objetivo: ${o.rmin}–${o.rmax} reps · RPE ${o.rpemin}–${o.rpemax} · Descanso ${it.d}s</p>
    ${it.rm && it.rmRef ? `<div class="rmbox"><b>1RM ${kg(Math.round(it.rm.v * 10) / 10)}</b> · test del ${esc(fdate(it.rm.t))}<br>${esc(o.n)}${esPotencia(o) ? '' : ` a RPE ${(o.rpemin + o.rpemax) / 2} (${it.rmRef.rir} en reserva)`}: <b>${kg(it.rmRef.w)}</b> (${it.rmRef.pct} %). Rango del objetivo: ${kg(Math.round(it.rm.v * o.pmin / 100))}–${kg(Math.round(it.rm.v * o.pmax / 100))}.</div>` : ''}
    <p class="small mut" style="margin:0 0 8px">${it.sug && !it.prog && !it.rm ? `Sugerido: <b style="color:var(--lima)">${kg(it.sug.w)}</b> (${it.sug.pct} % de tu 1RM) · ` : ''}Anterior: ${esc(it.prev)}${it.best ? ` · Récord ${kg(it.best)}` : ''}</p>
@@ -1958,7 +1959,7 @@ async function guardarEj() {
     await recargarTodo();
     st.busy = false; const volver = x.volver;
     if (x.id == null && volver === 'buscar' && bq.pick && EX[n]) { ejd = null; st.sheet = 'buscar'; render(); document.querySelector(`[data-add="${CSS.escape(n)}"]`)?.click(); toast('Ejercicio creado'); return; }
-    ejd = null; st.sheet = 'ficha'; st.exn = n; st.prevSheet = volver === 'ficha' ? 'buscar' : volver; render(); $('scr').scrollTop = 0;
+    ejd = null; st.sheet = 'ficha'; st.exn = n; st.fichaPila = []; st.vueltaScroll = 0; st.prevSheet = volver === 'ficha' ? 'buscar' : volver; render(); $('scr').scrollTop = 0;
     toast(x.id == null ? 'Ejercicio creado' : 'Cambios guardados');
   } catch (e) { console.error(e); st.busy = false; render(); fallo(errEj(e)); }
 }
@@ -2657,7 +2658,11 @@ document.addEventListener('click', async ev => {
   if (d.bmios !== undefined) { bq.mios = !bq.mios; render(); return; }
   if (d.m && b.closest('.tap')) { if (st.tab === 'inicio' && !st.sheet) { st.musSem = st.musSem === d.m ? null : d.m; } else st.mus = st.mus === d.m ? null : d.m; render(); return; }
   if (d.mus !== undefined) { st.mus = null; render(); return; }
-  if (d.ex) { st.prevSheet = st.sheet; st.sheet = 'ficha'; st.exn = d.ex; render(); $('scr').scrollTop = 0; return; }
+  if (d.ex) { // ficha del ejercicio; las progresiones se apilan para que «Volver» deshaga el camino
+    if (st.sheet === 'ficha') st.fichaPila = [...(st.fichaPila || []), st.exn];
+    else { st.fichaPila = []; st.prevSheet = st.sheet; st.vueltaScroll = $('scr').scrollTop; }
+    st.sheet = 'ficha'; st.exn = d.ex; render(); $('scr').scrollTop = 0; return;
+  }
   if (d.nuevotest !== undefined) { nuevoTest(d.nuevotest || null); return; }
   if (d.tstmet) { tst.met = d.tstmet; render(); return; }
   if (d.tstempezar !== undefined) { empezarTest(); return; }
@@ -2693,7 +2698,9 @@ document.addEventListener('click', async ev => {
     if (st.planU && st.planU !== YO && ALUS[st.planU]) { st.alu = st.planU; st.sheet = 'alumno'; render(); return; }
     st.sheet = null; render(); return;
   }
-  if (d.close !== undefined) { if (st.sheet === 'ficha' && st.prevSheet) { st.sheet = st.prevSheet; st.prevSheet = null; } else if (st.sheet === 'buscar' && bq.pick === 'plant') { st.sheet = 'crear'; bq.pick = null; } else if (st.sheet === 'crear' && draft && draft.al) { st.alu = draft.al; st.sheet = 'alumno'; } else { st.sheet = null; bq.pick = null; } render(); return; }
+  if (d.close !== undefined && st.sheet === 'ficha' && st.fichaPila && st.fichaPila.length) { st.exn = st.fichaPila.pop(); render(); $('scr').scrollTop = 0; return; }
+  if (d.close !== undefined && st.sheet === 'ficha' && !st.prevSheet) { st.sheet = null; const y = st.vueltaScroll || 0; render(); $('scr').scrollTop = y; return; }
+  if (d.close !== undefined) { if (st.sheet === 'ficha' && st.prevSheet) { st.sheet = st.prevSheet; st.prevSheet = null; const y = st.vueltaScroll || 0; render(); $('scr').scrollTop = y; return; } else if (st.sheet === 'buscar' && bq.pick === 'plant') { st.sheet = 'crear'; bq.pick = null; } else if (st.sheet === 'crear' && draft && draft.al) { st.alu = draft.al; st.sheet = 'alumno'; } else { st.sheet = null; bq.pick = null; } render(); return; }
   if (d.seg) { st.seg = d.seg; render(); return; }
   if (d.open === 'buscar') { bq.pick = null; st.prevSheet = null; st.sheet = 'buscar'; render(); return; }
   if (d.open === 'perfil') { st.mapaDraft = null; st.sheet = 'perfil'; render(); return; }
