@@ -1,6 +1,6 @@
 // VYNT · app conectada a Supabase
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm';
-import { FORMAS } from './formas.js?v=51';
+import { FORMAS } from './formas.js?v=52';
 
 const SUPABASE_URL = 'https://hwcttyychoedsvvuktqb.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_T49Ep-BBFfrHg4FgT_dA4w_8SjQNG24'; // clave pública: los datos los protegen las políticas RLS
@@ -41,7 +41,7 @@ let catalogoListo = false, ASIG = [], DE_ENT = [];
 
 async function cargarCatalogo() {
   EX = {}; EXID = {};
-  const [grupos, musculos, rangos, ejs, trab, exige, logros, plants, incl, objs, progs] = await Promise.all([
+  const [grupos, musculos, rangos, ejs, trab, exige, logros, plants, incl, objs, progs, dis, asg] = await Promise.all([
     all(() => sb.from('grupo_muscular').select('id_grupo,nombre').order('id_grupo')),
     all(() => sb.from('musculo').select('id_musculo,nombre,id_grupo').order('id_musculo')),
     all(() => sb.from('rango').select('*').order('orden')),
@@ -49,11 +49,14 @@ async function cargarCatalogo() {
     all(() => sb.from('trabaja').select('*')),
     all(() => sb.from('exige').select('*').order('id_ejercicio').order('id_rango')),
     all(() => sb.from('logro').select('*').order('id_logro')),
-    all(() => sb.from('plantilla').select('id_plantilla,nombre,id_usuario,fecha_creacion,id_objetivo,id_alumno,archivada').order('id_plantilla')),
+    all(() => sb.from('plantilla').select('id_plantilla,nombre,id_usuario,fecha_creacion,id_objetivo,archivada').order('id_plantilla')),
     all(() => sb.from('incluye').select('*').order('id_plantilla').order('orden')),
     all(() => sb.from('objetivo').select('*').order('id_objetivo')),
     all(() => sb.from('progresa_a').select('*')),
+    all(() => sb.from('disena').select('*')), // DISEÑA: quién creó cada ejercicio propio
+    all(() => sb.from('asigna').select('*')), // ASIGNA: a qué alumno va cada rutina asignada
   ]);
+  const creador = {}; dis.forEach(d => creador[d.id_ejercicio] = d.id_usuario);
   OBJ = objs.map(o => ({ id: o.id_objetivo, n: o.nombre, d: o.descripcion, rmin: o.repeticiones_min, rmax: o.repeticiones_max, pmin: +o.porcentaje_1rm_min, pmax: +o.porcentaje_1rm_max, s: o.series, desc: o.descanso_seg, rpemin: o.rpe_min, rpemax: o.rpe_max, smin: o.series_semanales_min, smax: o.series_semanales_max }));
   OBJID = {}; OBJ.forEach(o => OBJID[o.id] = o);
   const gn = {}; grupos.forEach(g => { gn[g.id_grupo] = g.nombre; GR[g.nombre] = []; });
@@ -62,7 +65,7 @@ async function cargarCatalogo() {
   R = rangos.map(r => ({ id: r.id_rango, o: r.orden - 1, n: r.nombre, c: r.color, i: r.representacion }));
   const rix = {}; R.forEach((r, i) => rix[r.id] = i);
   ejs.forEach(e => {
-    const x = { id: e.id_ejercicio, cr: e.id_creador || null, n: e.nombre, eq: e.equipamiento || '—', t: e.tipo || 'Compuesto', d: e.descripcion || '', f: e.foto, pl: e.plano_movimiento || '', ar: e.articulaciones || '', fpc: +e.fraccion_peso_corporal || 0, mas: [], menos: [], p: null, s: [], uh: R.map(() => 0), um: R.map(() => 0) };
+    const x = { id: e.id_ejercicio, cr: creador[e.id_ejercicio] || null, n: e.nombre, eq: e.equipamiento || '—', t: e.tipo || 'Compuesto', d: e.descripcion || '', f: e.foto, pl: e.plano_movimiento || '', ar: e.articulaciones || '', fpc: +e.fraccion_peso_corporal || 0, mas: [], menos: [], p: null, s: [], uh: R.map(() => 0), um: R.map(() => 0) };
     EX[x.n] = x; EXID[x.id] = x;
   });
   trab.forEach(t => { const x = EXID[t.id_ejercicio]; if (!x) return; t.principal ? x.p = mn[t.id_musculo] : x.s.push(mn[t.id_musculo]); });
@@ -70,12 +73,13 @@ async function cargarCatalogo() {
   exige.forEach(r => { const x = EXID[r.id_ejercicio]; if (!x) return; const i = rix[r.id_rango]; x.uh[i] = +r.peso_minimo_hombre_kg; x.um[i] = +r.peso_minimo_mujer_kg; });
   progs.forEach(p => { const a = EXID[p.id_ejercicio], b = EXID[p.id_progresion]; if (a && b) { a.mas.push(b.n); b.menos.push(a.n); } });
   LOGROS = logros.map(l => ({ id: l.id_logro, n: l.nombre, d: l.descripcion, i: l.icono }));
-  plantillas(plants, incl);
+  plantillas(plants, incl, asg);
   catalogoListo = true;
 }
-function plantillas(plants, incl) {
+function plantillas(plants, incl, asg) {
   const by = {}; incl.forEach(i => (by[i.id_plantilla] ||= []).push(i));
-  const mk = p => ({ id: p.id_plantilla, n: p.nombre, u: p.id_usuario, al: p.id_alumno || null, o: p.id_objetivo, t: Date.parse(p.fecha_creacion), e: (by[p.id_plantilla] || []).filter(i => EXID[i.id_ejercicio]).map(i => ({ n: EXID[i.id_ejercicio].n, s: i.series_objetivo || 3, r: i.repeticiones_objetivo || 10, d: i.descanso_seg ?? 90 })) });
+  const alu = {}; asg.forEach(a => alu[a.id_plantilla] = a.id_usuario);
+  const mk = p => ({ id: p.id_plantilla, n: p.nombre, u: p.id_usuario, al: alu[p.id_plantilla] || null, o: p.id_objetivo, t: Date.parse(p.fecha_creacion), e: (by[p.id_plantilla] || []).filter(i => EXID[i.id_ejercicio]).map(i => ({ n: EXID[i.id_ejercicio].n, s: i.series_objetivo || 3, r: i.repeticiones_objetivo || 10, d: i.descanso_seg ?? 90 })) });
   const ps = plants.filter(p => !p.archivada).map(mk); // las archivadas no salen en ninguna lista (sus sesiones siguen en el historial)
   VYNT_PL = ps.filter(p => p.u !== YO && !p.al && p.e.length);
   MINE = ps.filter(p => p.u === YO && !p.al).sort((a, b) => b.t - a.t);
@@ -84,9 +88,10 @@ function plantillas(plants, incl) {
 }
 async function recargarPlantillas() {
   const [plants, incl] = await Promise.all([
-    all(() => sb.from('plantilla').select('id_plantilla,nombre,id_usuario,fecha_creacion,id_objetivo,id_alumno,archivada').order('id_plantilla')),
+    all(() => sb.from('plantilla').select('id_plantilla,nombre,id_usuario,fecha_creacion,id_objetivo,archivada').order('id_plantilla')),
     all(() => sb.from('incluye').select('*').order('id_plantilla').order('orden'))]);
-  plantillas(plants, incl);
+  const asg = await all(() => sb.from('asigna').select('*'));
+  plantillas(plants, incl, asg);
 }
 
 const SES_COLS = 'id_sesion,nombre,fecha,hora_inicio,duracion_min,id_usuario,id_plantilla,id_objetivo,tipo';
@@ -757,7 +762,11 @@ async function guardarPlantilla() {
   const n = draft.n, rows = id => draft.e.map((x, i) => ({ id_plantilla: id, id_ejercicio: EX[x.n].id, orden: i + 1, series_objetivo: Math.min(10, Math.max(1, x.s | 0)), repeticiones_objetivo: Math.min(50, Math.max(1, x.r | 0)), descanso_seg: Math.min(600, Math.max(0, x.d | 0)) }));
   let id = draft.id;
   if (id == null) {
-    id = ok(await sb.from('plantilla').insert({ nombre: n, id_usuario: YO, id_objetivo: draft.o, id_alumno: draft.al || null }).select('id_plantilla').single()).id_plantilla;
+    id = ok(await sb.from('plantilla').insert({ nombre: n, id_usuario: YO, id_objetivo: draft.o }).select('id_plantilla').single()).id_plantilla;
+    if (draft.al) { // ASIGNA antes de INCLUYE, para que la base de datos compruebe que solo lleva ejercicios del catálogo
+      const { error } = await sb.from('asigna').insert({ id_plantilla: id, id_usuario: draft.al });
+      if (error) { await sb.from('plantilla').delete().eq('id_plantilla', id); throw error; }
+    }
   } else {
     ok(await sb.from('plantilla').update({ nombre: n, id_objetivo: draft.o }).eq('id_plantilla', id));
     ok(await sb.from('incluye').delete().eq('id_plantilla', id));
@@ -1599,7 +1608,7 @@ async function exportarDatos(btn) {
   try {
     const perfil = (ok(await sb.rpc('mi_perfil')) || [])[0];
     const sesiones = await all(() => sb.from('sesion').select(SES_COLS).eq('id_usuario', YO).order('id_sesion'));
-    const ejercicios_propios = await all(() => sb.from('ejercicio').select('*').eq('id_creador', YO));
+    const ejercicios_propios = await all(() => sb.from('ejercicio').select('*').in('id_ejercicio', propios().map(e => e.id)));
     const comentarios_recibidos = ok(await sb.rpc('mis_comentarios')) || [], comentarios_escritos = await all(() => sb.from('comentario').select('*').eq('id_usuario', YO));
     const vinculos_entrenador = VIN;
     const pesos = {}; (ok(await sb.rpc('mis_pesos')) || []).forEach(p => pesos[p.id_sesion] = p);
